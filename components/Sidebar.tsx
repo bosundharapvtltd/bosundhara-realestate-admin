@@ -10,13 +10,10 @@ import {
   Star,
   PlusCircle,
   LogOut,
-  ChevronLeft,
-  ChevronRight,
   X,
   Home
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
-import { useState } from "react";
 
 const navItems = [
   {
@@ -54,12 +51,13 @@ const navItems = [
 export default function Sidebar({
   mobileOpen,
   onCloseMobile,
+  collapsed,
 }: {
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  collapsed: boolean;
 }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -68,8 +66,8 @@ export default function Sidebar({
 
   const sidebarContent = (
     <>
-      {/* Logo + Collapse toggle (top) */}
-      <div className="flex items-center justify-between px-4 py-4 border-b border-white/10">
+      {/* Logo */}
+      <div className="flex items-center px-4 py-4 border-b border-white/10">
         <div className="flex items-center gap-3">
           <Image
             src="/logo.png"
@@ -89,18 +87,6 @@ export default function Sidebar({
             </div>
           )}
         </div>
-        {/* Collapse toggle — desktop only */}
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="hidden lg:flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
-          title={collapsed ? "Expand" : "Collapse"}
-        >
-          {collapsed ? (
-            <ChevronRight className="w-4 h-4" />
-          ) : (
-            <ChevronLeft className="w-4 h-4" />
-          )}
-        </button>
       </div>
 
       {/* Navigation */}

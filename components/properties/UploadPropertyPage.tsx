@@ -3,9 +3,12 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import Link from "next/link";
 import { toast } from 'react-hot-toast';
-import { createPropertyAdmin as createProperty, updatePropertyAdmin as updateProperty } from "@/app/actions/properties";
+import {
+  createPropertyAdmin as createProperty,
+  updatePropertyAdmin as updateProperty,
+  getPropertyById,
+} from "@/app/actions/properties";
 import CropModal from "./CropModal";
 import {
   uploadMultipleImages,
@@ -25,7 +28,6 @@ import {
   REQUIRED_MEDIA_HEIGHT,
 } from "@/lib/utils";
 import { savePropertyDraftMedia, loadPropertyDraftMedia, clearPropertyDraftMedia } from "@/lib/draft-media";
-import { createBrowserClient as createClient } from "@/lib/supabase";
 import type { Property, PropertyType, PropertyStatus } from "@/lib/types";
 
 /* ─── CONSTANTS ─── */
@@ -421,7 +423,6 @@ const withTimeout = async <T,>(promiseLike: PromiseLike<T>, timeoutMs: number): 
 
 export default function UploadPropertyPage() {
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
   const searchParams = useSearchParams();
   const editPropertyId = searchParams.get("edit")?.trim() || "";
   const isEditMode = editPropertyId.length > 0;
@@ -513,7 +514,7 @@ export default function UploadPropertyPage() {
     virtualTourCode: "",
     videoUrl: "",
     floorPlanEnabled: true,
-    agentType: "other" as "current" | "other",
+    agentType: "current" as "current" | "other",
     agentName: "",
     agentEmail: "",
     agentPhone1: "",
@@ -567,14 +568,6 @@ export default function UploadPropertyPage() {
       setIsLoadingEditData(true);
       try {
         const user = { id: "admin" };
-        const authError = null;
-
-        if (false) {
-          if (!isMounted) return;
-          toast.error("Please login to edit properties.");
-          router.push("/login");
-          return;
-        }
 
         const applyEditableProperty = (property: Property) => {
           const loadedFloors = Array.isArray(property.floors) && property.floors.length > 0
@@ -696,77 +689,27 @@ export default function UploadPropertyPage() {
           setIsLoadingEditData(true);
         }
 
-        const selectQuery = `
-          id,
-          user_id,
-          title,
-          description,
-          address,
-          location,
-          zip_code,
-          country,
-          state,
-          property_type,
-          status_type,
-          price,
-          unit_price,
-          before_price_label,
-          after_price_label,
-          bedrooms,
-          bathrooms,
-          square_footage,
-          property_label,
-          land_area,
-          property_custom_id,
-          rooms,
-          garages,
-          garages_size,
-          year_built,
-          amenities,
-          thumbnail_image_url,
-          virtual_tour_type,
-          virtual_tour_data,
-          video_url,
-          floors,
-          agent_contact_type,
-          agent_contact,
-          nearby_places,
-          published_status,
-          images:property_images(id, image_url, is_featured, order_index),
-          attachments:property_attachments(id, file_url, file_name, mime_type, file_size_bytes, created_at)
-        `;
-
         let property: Property | null = null;
         let lastErrorMessage = "";
 
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          let data: unknown = null;
-          let error: { message?: string } | null = null;
-
           try {
-            const response = await withTimeout(
-              supabase
-                .from("properties")
-                .select(selectQuery)
-                .eq("id", editPropertyId)
-                .eq("user_id", user.id)
-                .single(),
+            const data = await withTimeout(
+              getPropertyById(editPropertyId),
               EDIT_PROPERTY_QUERY_TIMEOUT_MS
             );
-            data = (response as any).data;
-            error = (response as any).error;
+
+            if (data) {
+              property = data;
+              break;
+            }
+
+            lastErrorMessage = "Property not found or inaccessible";
           } catch (queryError) {
-            error = {
-              message: queryError instanceof Error ? queryError.message : "Edit query failed",
-            };
+            lastErrorMessage =
+              queryError instanceof Error ? queryError.message : "Edit query failed";
           }
 
-          if (!error && data) {
-            property = data as Property;
-            break;
-          }
-
-          lastErrorMessage = error?.message || "";
           if (attempt === 0) {
             await new Promise((resolve) => setTimeout(resolve, 300));
           }
@@ -776,7 +719,7 @@ export default function UploadPropertyPage() {
 
         if (!property) {
           toast.error(lastErrorMessage || "Could not load property for editing");
-          router.push("/profile");
+          router.push("/properties");
           return;
         }
 
@@ -792,7 +735,7 @@ export default function UploadPropertyPage() {
       } catch {
         if (!isMounted) return;
         toast.error("Failed to load property for editing");
-        router.push("/profile");
+        router.push("/properties");
       } finally {
         if (isMounted) {
           setIsLoadingEditData(false);
@@ -805,7 +748,7 @@ export default function UploadPropertyPage() {
     return () => {
       isMounted = false;
     };
-  }, [editPropertyId, isEditMode, router, supabase]);
+  }, [editPropertyId, isEditMode, router]);
 
   useEffect(() => {
     if (!isEditMode) {
@@ -1925,7 +1868,7 @@ export default function UploadPropertyPage() {
 
       if (isEditMode) {
         setSubmitStatusText("Updating property listing...");
-        const result = await updateProperty({
+        const result = await updateProperty(editPropertyId, {
           ...basePayload,
           agent_contact: form.agentType === "other"
             ? basePayload.agent_contact
@@ -1941,7 +1884,7 @@ export default function UploadPropertyPage() {
         isSuccess = true;
         setSubmitStatusText("Property updated. Redirecting...");
         toast.success("Property updated successfully.");
-        setTimeout(() => router.push("/profile"), 1200);
+        setTimeout(() => router.push("/my-properties"), 1200);
         return;
       }
 
@@ -1960,7 +1903,8 @@ export default function UploadPropertyPage() {
 
       localStorage.removeItem("propertyDraft");
       await clearPropertyDraftMedia();
-      setTimeout(() => router.push("/profile"), 2000);
+      isLeavingConfirmed.current = true;
+      setTimeout(() => router.push("/my-properties"), 2000);
     } catch (err: unknown) {
       await cleanupOrphanUploads();
       toast.error(err instanceof Error ? err.message : "An error occurred");
@@ -2005,6 +1949,7 @@ export default function UploadPropertyPage() {
       localStorage.setItem("propertyDraft", JSON.stringify(draft));
       setPreviewStatusText("Opening Preview...");
       toast.success("Draft saved");
+      isLeavingConfirmed.current = true;
       router.push("/post-property/preview");
     } catch {
       toast.error("Could not save preview media. Please try again.");
@@ -2924,9 +2869,16 @@ export default function UploadPropertyPage() {
 
         {/* Agent Information */}
         <SectionCard title="Agent Information">
-            <div className="bg-[#F8FAFC] border border-[#F3F4F6] rounded-2xl p-6">
+          <div>
+            <Label>Choose type of agent information:</Label>
+            <div className="flex flex-col gap-3 mt-3">
+              <RadioButton name="agent-type" label="Your current user information" checked={form.agentType === "current"} onChange={() => set("agentType", "current")} />
+              <RadioButton name="agent-type" label="Other contact" checked={form.agentType === "other"} onChange={() => set("agentType", "other")} />
+            </div>
+          </div>
+          {form.agentType === "other" && (
+            <div className="mt-6 bg-[#F8FAFC] border border-[#F3F4F6] rounded-2xl p-6">
               <h3 className="text-[14px] font-bold text-[#111827] mb-4">Contact Details</h3>
-              <p className="text-xs text-[#6B7280] mb-5">Please provide the contact details for this property listing.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
                   <Label>Full Name*</Label>
@@ -2950,6 +2902,7 @@ export default function UploadPropertyPage() {
                 </div>
               </div>
             </div>
+          )}
         </SectionCard>
 
         {/* Bottom Actions */}

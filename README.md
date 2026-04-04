@@ -20,6 +20,31 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Admin Bootstrap
+
+This panel includes an env-driven bootstrap script that creates or updates the authorized admin in Supabase Auth and the `users` table.
+
+1. Set these values in `.env.local`:
+	- `ADMIN_EMAIL`
+	- `ADMIN_PASSWORD`
+	- `ADMIN_FULL_NAME` (optional)
+	- `NEXT_PUBLIC_SUPABASE_URL`
+	- `NEXT_PUBLIC_MAIN_SITE_URL` (main website base URL used by Visit actions)
+	- `SUPABASE_SERVICE_ROLE_KEY`
+2. Run:
+
+```bash
+npm run admin:bootstrap
+```
+
+## Production Environment Variables
+
+Set these in your admin deployment environment (for example, Vercel Project Settings -> Environment Variables):
+
+- `NEXT_PUBLIC_MAIN_SITE_URL=https://your-main-site-domain.com`
+
+Without this variable, Visit actions in the admin panel fall back to `http://localhost:3000`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

@@ -1,4 +1,4 @@
-import { createBrowserClient } from './supabase';
+const ADMIN_STORAGE_API_ROUTE = '/api/admin/storage';
 
 export const IMAGE_MAX_SIZE_MB = 5;
 export const ATTACHMENT_MAX_SIZE_MB = 10;
@@ -26,6 +26,19 @@ const normalizeStorageErrorMessage = (error: unknown): string => {
   }
 
   return 'Unknown storage error';
+};
+
+const getApiErrorMessage = async (response: Response): Promise<string> => {
+  try {
+    const payload = (await response.json()) as { error?: string };
+    if (payload?.error?.trim()) {
+      return payload.error;
+    }
+  } catch {
+    // Ignore JSON parse errors and fallback below.
+  }
+
+  return `Request failed with status ${response.status}`;
 };
 
 export const getLastStorageUploadError = (): string | null => lastStorageUploadError;
@@ -101,36 +114,35 @@ export const uploadFileToStorage = async (
   folder: string
 ): Promise<string | null> => {
   try {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
-    const filePath = `${folder}/${fileName}`;
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('bucket', bucket);
+    formData.append('folder', folder);
 
-    const supabaseBrowser = createBrowserClient();
-    const { error } = await supabaseBrowser.storage.from(bucket).upload(filePath, file);
+    const response = await fetch(ADMIN_STORAGE_API_ROUTE, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+    });
 
-    if (error) {
-      lastStorageUploadError = normalizeStorageErrorMessage(error);
+    if (!response.ok) {
+      lastStorageUploadError = await getApiErrorMessage(response);
       console.error('Upload error:', {
         bucket,
-        filePath,
+        folder,
         message: lastStorageUploadError,
-        error,
       });
       return null;
     }
 
-    // Get public URL
-    const { data } = supabaseBrowser.storage
-      .from(bucket)
-      .getPublicUrl(filePath);
-
-    if (!data?.publicUrl) {
+    const payload = (await response.json()) as { publicUrl?: string };
+    if (!payload?.publicUrl) {
       lastStorageUploadError = 'Upload succeeded but public URL could not be generated';
       return null;
     }
 
     lastStorageUploadError = null;
-    return data.publicUrl;
+    return payload.publicUrl;
   } catch (error) {
     lastStorageUploadError = normalizeStorageErrorMessage(error);
     console.error('Error uploading file:', {
@@ -151,13 +163,20 @@ export const deleteFileFromStorage = async (
   bucket: string
 ): Promise<boolean> => {
   try {
-    const supabaseBrowser = createBrowserClient();
-    const { error } = await supabaseBrowser.storage.from(bucket).remove([filePath]);
+    const response = await fetch(ADMIN_STORAGE_API_ROUTE, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ bucket, paths: [filePath] }),
+      credentials: 'include',
+    });
 
-    if (error) {
-      console.error('Delete error:', error);
+    if (!response.ok) {
+      console.error('Delete error:', await getApiErrorMessage(response));
       return false;
     }
+
     return true;
   } catch (error) {
     console.error('Error deleting file:', error);
@@ -211,10 +230,17 @@ export const deletePublicUrlsFromStorage = async (
   }
 
   try {
-    const supabaseBrowser = createBrowserClient();
-    const { error } = await supabaseBrowser.storage.from(bucket).remove(uniquePaths);
-    if (error) {
-      console.error('Cleanup remove error:', error);
+    const response = await fetch(ADMIN_STORAGE_API_ROUTE, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ bucket, paths: uniquePaths }),
+      credentials: 'include',
+    });
+
+    if (!response.ok) {
+      console.error('Cleanup remove error:', await getApiErrorMessage(response));
     }
   } catch (error) {
     console.error('Cleanup remove exception:', error);

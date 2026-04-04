@@ -5,6 +5,47 @@ import { requireAdmin } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import type { Property } from "@/lib/types";
 
+const buildFallbackAdminId = (adminEmail: string) =>
+  `admin_${adminEmail.replace(/[^a-zA-Z0-9]/g, "_")}`;
+
+async function resolveAdminUserId(): Promise<{ id: string } | null> {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim();
+  if (!adminEmail) {
+    return null;
+  }
+
+  const { data: existingAdmin } = await supabaseAdmin
+    .from("users")
+    .select("id")
+    .eq("email", adminEmail)
+    .maybeSingle();
+
+  if (existingAdmin?.id) {
+    return { id: existingAdmin.id };
+  }
+
+  const fallbackAdminId = buildFallbackAdminId(adminEmail);
+  const { data: createdAdmin, error: upsertError } = await supabaseAdmin
+    .from("users")
+    .upsert(
+      {
+        id: fallbackAdminId,
+        email: adminEmail,
+        full_name: "Admin",
+        role: "admin",
+      },
+      { onConflict: "id" }
+    )
+    .select("id")
+    .single();
+
+  if (upsertError || !createdAdmin) {
+    return null;
+  }
+
+  return { id: createdAdmin.id };
+}
+
 /**
  * GET ALL PROPERTIES with pagination and filters
  */
@@ -85,10 +126,13 @@ export async function getAllProperties(
  */
 export async function getAdminOwnedProperties() {
   requireAdmin();
-  const adminEmail = process.env.ADMIN_EMAIL!;
-  const adminId = `admin_${adminEmail.replace(/[^a-zA-Z0-9]/g, "_")}`;
-  
-  return getAllProperties(1, 1000, { user_id: adminId });
+
+  const adminUser = await resolveAdminUserId();
+  if (!adminUser) {
+    return { data: [], total: 0, page: 1, limit: 1000, total_pages: 0 };
+  }
+
+  return getAllProperties(1, 1000, { user_id: adminUser.id });
 }
 
 /**
@@ -143,6 +187,7 @@ export async function approveProperty(
   }
 
   revalidatePath("/properties");
+  revalidatePath("/my-properties");
   revalidatePath("/");
   return { success: true };
 }
@@ -169,6 +214,7 @@ export async function rejectProperty(
   }
 
   revalidatePath("/properties");
+  revalidatePath("/my-properties");
   revalidatePath("/");
   return { success: true };
 }
@@ -193,6 +239,32 @@ export async function markAsSold(
   }
 
   revalidatePath("/properties");
+  revalidatePath("/my-properties");
+  revalidatePath("/");
+  return { success: true };
+}
+
+/**
+ * MARK AS UNSOLD PROPERTY (move back to approved)
+ */
+export async function markAsUnsold(
+  propertyId: string
+): Promise<{ success: boolean; error?: string }> {
+  requireAdmin();
+
+  const { error } = await supabaseAdmin
+    .from("properties")
+    .update({
+      published_status: "approved",
+    })
+    .eq("id", propertyId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  revalidatePath("/properties");
+  revalidatePath("/my-properties");
   revalidatePath("/");
   return { success: true };
 }
@@ -215,6 +287,7 @@ export async function deleteProperty(
   }
 
   revalidatePath("/properties");
+  revalidatePath("/my-properties");
   revalidatePath("/");
   return { success: true };
 }
@@ -238,11 +311,12 @@ export async function toggleFeatured(
   }
 
   revalidatePath("/properties");
+  revalidatePath("/my-properties");
   return { success: true };
 }
 
 /**
- * CREATE PROPERTY (Admin posts directly as approved)
+ * CREATE PROPERTY (Admin posts as pending for manual approval)
  */
 export async function createPropertyAdmin(payload: {
   title: string;
@@ -292,38 +366,12 @@ export async function createPropertyAdmin(payload: {
 }): Promise<{ success: boolean; error?: string; property_id?: string }> {
   requireAdmin();
 
-  // Find or create admin user in users table
-  const adminEmail = process.env.ADMIN_EMAIL!;
-  let { data: adminUser } = await supabaseAdmin
-    .from("users")
-    .select("id")
-    .eq("email", adminEmail)
-    .single();
-
+  const adminUser = await resolveAdminUserId();
   if (!adminUser) {
-    // Create admin user entry with a stable ID
-    const adminId = `admin_${adminEmail.replace(/[^a-zA-Z0-9]/g, "_")}`;
-    const { data: newAdmin, error: createError } = await supabaseAdmin
-      .from("users")
-      .upsert(
-        {
-          id: adminId,
-          email: adminEmail,
-          full_name: "Admin",
-          role: "admin",
-        },
-        { onConflict: "id" }
-      )
-      .select("id")
-      .single();
-
-    if (createError || !newAdmin) {
-      return {
-        success: false,
-        error: "Failed to create admin user entry: " + createError?.message,
-      };
-    }
-    adminUser = newAdmin;
+    return {
+      success: false,
+      error: "Failed to resolve admin user entry. Please run admin bootstrap script.",
+    };
   }
 
   const insertPayload = {
@@ -360,9 +408,9 @@ export async function createPropertyAdmin(payload: {
     agent_contact_type: payload.agent_contact_type || "current",
     agent_contact: payload.agent_contact || null,
     nearby_places: payload.nearby_places || {},
-    published_status: "approved",
-    approved_at: new Date().toISOString(),
-    approved_by: adminUser.id,
+    published_status: "pending",
+    approved_at: null,
+    approved_by: null,
   };
 
   const { data: property, error: insertError } = await supabaseAdmin
@@ -417,6 +465,7 @@ export async function createPropertyAdmin(payload: {
   }
 
   revalidatePath("/properties");
+  revalidatePath("/my-properties");
   revalidatePath("/");
   return { success: true, property_id: property.id };
 }
@@ -557,6 +606,7 @@ export async function updatePropertyAdmin(
   }
 
   revalidatePath("/properties");
+  revalidatePath("/my-properties");
   revalidatePath("/");
   return { success: true };
 }

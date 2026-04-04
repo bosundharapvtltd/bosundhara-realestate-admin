@@ -44,7 +44,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       .select("*", { count: "exact", head: true }),
     supabaseAdmin
       .from("users")
-      .select("*", { count: "exact", head: true }),
+      .select("*", { count: "exact", head: true })
+      .neq("role", "admin"),
   ]);
 
   return {

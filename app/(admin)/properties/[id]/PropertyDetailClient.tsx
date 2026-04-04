@@ -12,7 +12,6 @@ import {
   Bath,
   Square,
   Car,
-  Calendar,
   Star,
   CheckCircle2,
   XCircle,
@@ -32,11 +31,11 @@ import {
   Users,
   Clock,
   Download,
+  RotateCcw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import type { Property } from "@/lib/types";
 import {
-  formatPrice,
   formatDate,
   getStatusColor,
   capitalize,
@@ -47,6 +46,7 @@ import {
   deleteProperty,
   toggleFeatured,
   markAsSold,
+  markAsUnsold,
 } from "@/app/actions/properties";
 
 /* ─────────────────────── helpers ─────────────────────── */
@@ -184,7 +184,7 @@ export default function PropertyDetailClient({
 
   /* actions */
   const handleAction = async (
-    action: "approve" | "reject" | "delete" | "feature" | "unfeature" | "sold"
+    action: "approve" | "reject" | "delete" | "feature" | "unfeature" | "sold" | "unsold"
   ) => {
     startTransition(async () => {
       let result;
@@ -197,6 +197,9 @@ export default function PropertyDetailClient({
           break;
         case "sold":
           result = await markAsSold(property.id);
+          break;
+        case "unsold":
+          result = await markAsUnsold(property.id);
           break;
         case "delete":
           if (!confirm("Are you sure? This cannot be undone.")) return;
@@ -215,7 +218,17 @@ export default function PropertyDetailClient({
           break;
       }
       if (result?.success) {
-        toast.success(`Property ${action}d successfully`);
+        const successLabel =
+          action === "feature"
+            ? "featured"
+            : action === "unfeature"
+              ? "unfeatured"
+              : action === "sold"
+                ? "marked as sold out"
+                : action === "unsold"
+                  ? "marked as unsold"
+                  : `${action}d`;
+        toast.success(`Property ${successLabel} successfully`);
         router.refresh();
       } else {
         toast.error(result?.error || "Action failed");
@@ -259,6 +272,15 @@ export default function PropertyDetailClient({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-50 text-violet-700 border border-violet-200 text-sm font-semibold hover:bg-violet-100 transition-colors disabled:opacity-60"
             >
               <Ban className="w-4 h-4" /> Mark Sold
+            </button>
+          )}
+          {property.published_status === "sold" && (
+            <button
+              onClick={() => handleAction("unsold")}
+              disabled={isPending}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-sm font-semibold hover:bg-blue-100 transition-colors disabled:opacity-60"
+            >
+              <RotateCcw className="w-4 h-4" /> Mark Unsold
             </button>
           )}
           <button
@@ -554,9 +576,9 @@ export default function PropertyDetailClient({
             )}
 
             {/* File Attachments */}
-            <Card>
-              <CardTitle>File Attachments</CardTitle>
-              {attachments.length > 0 ? (
+            {attachments.length > 0 && (
+              <Card>
+                <CardTitle>File Attachments</CardTitle>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {attachments.map((att) => (
                     <a
@@ -581,12 +603,8 @@ export default function PropertyDetailClient({
                     </a>
                   ))}
                 </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 text-sm text-[#64748B]">
-                  No attachments added for this property.
-                </div>
-              )}
-            </Card>
+              </Card>
+            )}
 
             {/* Map */}
             <Card>
@@ -766,6 +784,91 @@ export default function PropertyDetailClient({
                 </div>
               </Card>
             )}
+
+            {/* Agent Contact card — mirrors main site */}
+            <Card>
+              <h2 className="text-base font-bold text-[#111827] mb-4 flex items-center gap-2">
+                <Users className="w-4 h-4 text-blue-600" />
+                Agent Contact
+              </h2>
+
+              {property.agent_contact_type === "other" && property.agent_contact ? (
+                <>
+                  {/* Custom agent set by the owner */}
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white font-bold text-lg shrink-0">
+                      {property.agent_contact.name?.charAt(0)?.toUpperCase() || "A"}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-[#111827]">
+                        {property.agent_contact.name || "—"}
+                      </p>
+                      <p className="text-xs text-emerald-600 font-medium">Custom Agent</p>
+                    </div>
+                  </div>
+                  <div className="space-y-2.5">
+                    {property.agent_contact.email && (
+                      <a
+                        href={`mailto:${property.agent_contact.email}`}
+                        className="flex items-center gap-2 text-xs text-slate-500 hover:text-blue-600 transition-colors"
+                      >
+                        <Mail className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{property.agent_contact.email}</span>
+                      </a>
+                    )}
+                    {property.agent_contact.phone1 && (
+                      <a
+                        href={`tel:${property.agent_contact.phone1}`}
+                        className="flex items-center gap-2 text-xs text-slate-500 hover:text-blue-600 transition-colors"
+                      >
+                        <Phone className="w-3.5 h-3.5 shrink-0" />
+                        <span>{property.agent_contact.phone1}</span>
+                      </a>
+                    )}
+                    {property.agent_contact.phone2 && (
+                      <a
+                        href={`tel:${property.agent_contact.phone2}`}
+                        className="flex items-center gap-2 text-xs text-slate-500 hover:text-blue-600 transition-colors"
+                      >
+                        <Phone className="w-3.5 h-3.5 shrink-0" />
+                        <span>{property.agent_contact.phone2} <span className="text-slate-400">(alt)</span></span>
+                      </a>
+                    )}
+                  </div>
+                </>
+              ) : (
+                /* agent_contact_type === 'current' — owner is the contact */
+                property.agent ? (
+                  <>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shrink-0">
+                        {property.agent.full_name?.charAt(0)?.toUpperCase() || "?"}
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-[#111827]">
+                          {property.agent.full_name}
+                        </p>
+                        <p className="text-xs text-blue-600 font-medium">Owner (Contact)</p>
+                      </div>
+                    </div>
+                    <div className="space-y-2.5">
+                      <a href={`mailto:${property.agent.email}`} className="flex items-center gap-2 text-xs text-slate-500 hover:text-blue-600 transition-colors">
+                        <Mail className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{property.agent.email}</span>
+                      </a>
+                      {property.agent.phone_number && (
+                        <a href={`tel:${property.agent.phone_number}`} className="flex items-center gap-2 text-xs text-slate-500 hover:text-blue-600 transition-colors">
+                          <Phone className="w-3.5 h-3.5 shrink-0" />
+                          <span>{property.agent.phone_number}</span>
+                        </a>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-400">No agent contact information available.</p>
+                )
+              )}
+            </Card>
 
             {/* Metadata */}
             <Card>

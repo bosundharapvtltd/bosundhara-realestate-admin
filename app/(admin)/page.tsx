@@ -15,7 +15,7 @@ const defaultStats: DashboardStats = {
   approvedProperties: 0,
   rejectedProperties: 0,
   totalMessages: 0,
-  newMessages: 0,
+  soldProperties: 0,
   totalReviews: 0,
   totalUsers: 0,
 };

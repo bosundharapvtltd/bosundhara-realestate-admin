@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   XCircle,
   MessageSquare,
-  Mail,
   Star,
   Users,
   ArrowRight,
@@ -16,7 +15,8 @@ import {
   Eye,
   Calendar,
   Ban,
-  Tag
+  Tag,
+  RotateCcw
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -24,7 +24,7 @@ import toast from "react-hot-toast";
 import type { DashboardStats } from "@/lib/types";
 import { formatPrice, timeAgo, getStatusColor, capitalize, formatDate } from "@/lib/utils";
 import { getInsightsData } from "@/app/actions/dashboard";
-import { approveProperty, rejectProperty, markAsSold } from "@/app/actions/properties";
+import { approveProperty, rejectProperty, markAsSold, markAsUnsold } from "@/app/actions/properties";
 
 interface DashboardClientProps {
   stats: DashboardStats;
@@ -349,7 +349,7 @@ export default function DashboardClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const handleAction = async (action: "view" | "approve" | "reject" | "sold", id: string) => {
+  const handleAction = async (action: "view" | "approve" | "reject" | "sold" | "unsold", id: string) => {
     if (action === "view") {
       router.push(`/properties/${id}`);
       return;
@@ -364,15 +364,18 @@ export default function DashboardClient({
            res = await rejectProperty(id, "Rejected from dashboard");
          } else if (action === "sold") {
            res = await markAsSold(id);
+         } else if (action === "unsold") {
+           res = await markAsUnsold(id);
          }
          
          if (res?.success) {
-           toast.success(`Property marked as ${action}`);
+           const label = action === "unsold" ? "unsold" : action;
+           toast.success(`Property marked as ${label}`);
            router.refresh();
          } else {
            toast.error(res?.error || "Action failed");
          }
-      } catch (e) {
+      } catch {
          toast.error("Failed to update status");
       }
     });
@@ -492,6 +495,11 @@ export default function DashboardClient({
                             {prop.published_status !== "sold" && (
                               <button onClick={() => handleAction('sold', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-violet-600 transition-colors disabled:opacity-50">
                                  <Ban className="w-3.5 h-3.5" /> Sold
+                              </button>
+                            )}
+                            {prop.published_status === "sold" && (
+                              <button onClick={() => handleAction('unsold', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-blue-600 transition-colors disabled:opacity-50">
+                                 <RotateCcw className="w-3.5 h-3.5" /> Unsold
                               </button>
                             )}
                           </div>

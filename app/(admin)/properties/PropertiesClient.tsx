@@ -12,6 +12,9 @@ import {
   Star,
   CheckCircle2,
   XCircle,
+  Tag,
+  RotateCcw,
+  ExternalLink,
   ChevronLeft,
   ChevronRight,
   MapPin,
@@ -28,6 +31,8 @@ import {
 import {
   approveProperty,
   rejectProperty,
+  markAsSold,
+  markAsUnsold,
   deleteProperty,
   toggleFeatured,
 } from "@/app/actions/properties";
@@ -70,8 +75,13 @@ export default function PropertiesClient({
     updateFilters("search", search);
   };
 
+  const getPublicVisitUrl = (propertyId: string) => {
+    const mainURL = process.env.NEXT_PUBLIC_MAIN_SITE_URL || "http://localhost:3000";
+    return `${mainURL}/properties/${propertyId}`;
+  };
+
   const handleAction = async (
-    action: "approve" | "reject" | "delete" | "feature" | "unfeature",
+    action: "approve" | "reject" | "sold" | "unsold" | "delete" | "feature" | "unfeature",
     propertyId: string,
     reason?: string
   ) => {
@@ -84,6 +94,12 @@ export default function PropertiesClient({
           break;
         case "reject":
           result = await rejectProperty(propertyId, reason || "");
+          break;
+        case "sold":
+          result = await markAsSold(propertyId);
+          break;
+        case "unsold":
+          result = await markAsUnsold(propertyId);
           break;
         case "delete":
           if (!confirm("Are you sure you want to delete this property?"))
@@ -99,8 +115,18 @@ export default function PropertiesClient({
       }
 
       if (result?.success) {
+        const successLabel =
+          action === "feature"
+            ? "featured"
+            : action === "unfeature"
+              ? "unfeatured"
+              : action === "sold"
+                ? "marked as sold out"
+                : action === "unsold"
+                  ? "marked as unsold"
+                : `${action}d`;
         toast.success(
-          `Property ${action === "feature" ? "featured" : action === "unfeature" ? "unfeatured" : action + "d"} successfully`
+          `Property ${successLabel} successfully`
         );
         router.refresh();
       } else {
@@ -302,6 +328,15 @@ export default function PropertiesClient({
                           {/* Action dropdown */}
                           {actionMenu === prop.id && (
                             <div className={`absolute right-7 w-44 bg-white rounded-xl shadow-[0_4px_20px_rgba(0,0,0,0.15)] border border-slate-200 py-1 z-50 animate-scaleIn ${isLastTwo ? 'bottom-full mb-1 origin-bottom-right' : 'top-full mt-1 origin-top-right'}`}>
+                              <a
+                                href={getPublicVisitUrl(prop.id)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => setActionMenu(null)}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 transition-colors"
+                              >
+                                <ExternalLink className="w-4 h-4" /> Visit
+                              </a>
                               {prop.published_status !== "approved" && (
                                 <button
                                   onClick={() =>
@@ -320,6 +355,28 @@ export default function PropertiesClient({
                                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-amber-600 hover:bg-amber-50 transition-colors"
                                 >
                                   <XCircle className="w-4 h-4" /> Reject
+                                </button>
+                              )}
+                              {prop.published_status !== "sold" && (
+                                <button
+                                  onClick={() =>
+                                    handleAction("sold", prop.id)
+                                  }
+                                  disabled={isPending}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-orange-600 hover:bg-orange-50 transition-colors"
+                                >
+                                  <Tag className="w-4 h-4" /> Sold Out
+                                </button>
+                              )}
+                              {prop.published_status === "sold" && (
+                                <button
+                                  onClick={() =>
+                                    handleAction("unsold", prop.id)
+                                  }
+                                  disabled={isPending}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 transition-colors"
+                                >
+                                  <RotateCcw className="w-4 h-4" /> Unsold
                                 </button>
                               )}
                               <button

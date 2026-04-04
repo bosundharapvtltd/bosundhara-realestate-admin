@@ -100,13 +100,15 @@ export async function getReviewStats() {
     };
   }
 
-  const totalReviews = data.length;
-  const sumRating = data.reduce((sum, r) => sum + r.rating, 0);
+  const ratingRows = (data || []) as Array<{ rating: number | null }>;
+
+  const totalReviews = ratingRows.length;
+  const sumRating = ratingRows.reduce((sum, row) => sum + Number(row.rating || 0), 0);
   const averageRating = totalReviews > 0 ? sumRating / totalReviews : 0;
 
   const ratingDistribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-  data.forEach((r) => {
-    const key = r.rating as keyof typeof ratingDistribution;
+  ratingRows.forEach((row) => {
+    const key = Number(row.rating) as keyof typeof ratingDistribution;
     if (ratingDistribution[key] !== undefined) {
       ratingDistribution[key]++;
     }
