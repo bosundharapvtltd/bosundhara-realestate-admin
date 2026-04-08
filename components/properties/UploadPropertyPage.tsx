@@ -9,6 +9,7 @@ import {
   updatePropertyAdmin as updateProperty,
   getPropertyById,
 } from "@/app/actions/properties";
+import { extractCanonicalLocationFields } from "@/lib/location-utils";
 import CropModal from "./CropModal";
 import {
   uploadMultipleImages,
@@ -87,10 +88,17 @@ const revokeObjectUrlIfNeeded = (url: string) => {
   }
 };
 
+const isRemoteImageSrc = (src: string | null | undefined) =>
+  typeof src === "string" && /^https?:\/\//i.test(src);
+
 type LocationSuggestion = {
   label: string;
   latitude?: number;
   longitude?: number;
+  city?: string;
+  locality?: string;
+  state?: string;
+  country?: string;
 };
 
 type ParsedLocationInput = {
@@ -114,6 +122,89 @@ const parseCoordinates = (value: string): { latitude: number; longitude: number 
   return { latitude, longitude };
 };
 
+const formatAccuracy = (accuracyMeters: number) => {
+  if (!Number.isFinite(accuracyMeters) || accuracyMeters <= 0) return "unknown";
+  if (accuracyMeters < 1000) return `${Math.round(accuracyMeters)} m`;
+  return `${(accuracyMeters / 1000).toFixed(1)} km`;
+};
+
+const getBestCurrentPosition = async (): Promise<GeolocationPosition> => {
+  if (typeof navigator === "undefined" || !navigator.geolocation) {
+    throw new Error("Geolocation unavailable");
+  }
+
+  return new Promise((resolve, reject) => {
+    let bestPosition: GeolocationPosition | null = null;
+    let finished = false;
+    let watchId: number | null = null;
+    const timeoutRef: { current: ReturnType<typeof setTimeout> | null } = {
+      current: null,
+    };
+
+    const finalize = (position?: GeolocationPosition, error?: GeolocationPositionError | Error) => {
+      if (finished) return;
+      finished = true;
+
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+
+      if (position) {
+        resolve(position);
+      } else {
+        reject(error || new Error("Unable to detect location"));
+      }
+    };
+
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        if (!bestPosition || position.coords.accuracy < bestPosition.coords.accuracy) {
+          bestPosition = position;
+        }
+
+        // Resolve early when GPS is accurate enough.
+        if (position.coords.accuracy <= 80) {
+          finalize(position);
+        }
+      },
+      (error) => {
+        if (bestPosition) {
+          finalize(bestPosition);
+          return;
+        }
+
+        finalize(undefined, error);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      }
+    );
+
+    timeoutRef.current = setTimeout(() => {
+      if (bestPosition) {
+        finalize(bestPosition);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => finalize(position),
+        (error) => finalize(undefined, error),
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
+        }
+      );
+    }, 9000);
+  });
+};
+
 function parseLocationInput(rawValue: string): ParsedLocationInput {
   const value = rawValue.trim();
   if (!value) {
@@ -123,10 +214,11 @@ function parseLocationInput(rawValue: string): ParsedLocationInput {
   try {
     const parsedUrl = new URL(value);
     const host = parsedUrl.hostname.toLowerCase();
+    const isGoogleDomain = /^(?:[a-z0-9-]+\.)*google\.[a-z.]{2,}$/i.test(host);
     const isGoogleMapsUrl =
-      host.includes("google.") ||
-      host.includes("maps.app.goo.gl") ||
-      host.includes("goo.gl");
+      isGoogleDomain ||
+      host === "maps.app.goo.gl" ||
+      host === "goo.gl";
 
     if (!isGoogleMapsUrl) {
       return { searchQuery: value, mapQuery: value, isGoogleMapsUrl: false, didExtract: false };
@@ -224,6 +316,7 @@ type LiveValidationErrors = {
   address?: string;
   zipCode?: string;
   location?: string;
+  locationCity?: string;
   nearbySchool?: string;
   nearbyHospital?: string;
   nearbyUniversity?: string;
@@ -493,6 +586,8 @@ export default function UploadPropertyPage() {
     country: "",
     state: "",
     location: "",
+    locationCity: "",
+    locationLocality: "",
     price: "",
     unitPrice: "total",
     beforePriceLabel: "",
@@ -610,6 +705,8 @@ export default function UploadPropertyPage() {
             country: property.country || "",
             state: property.state || "",
             location: property.location || "",
+            locationCity: property.location_city || "",
+            locationLocality: property.location_locality || "",
             price: String(property.price || ""),
             unitPrice: property.unit_price || "total",
             beforePriceLabel: property.before_price_label || "",
@@ -789,6 +886,10 @@ export default function UploadPropertyPage() {
       errors.location = "Location is required";
     }
 
+    if (shouldValidateField("locationCity", forceAll) && !form.locationCity.trim()) {
+      errors.locationCity = "City is required";
+    }
+
     const nearbyFields = [
       { field: "nearbySchool" as const, label: "School" },
       { field: "nearbyHospital" as const, label: "Hospital" },
@@ -918,6 +1019,7 @@ export default function UploadPropertyPage() {
       "address",
       "zipCode",
       "location",
+      "locationCity",
       "nearbySchool",
       "nearbyHospital",
       "nearbyUniversity",
@@ -1041,13 +1143,33 @@ export default function UploadPropertyPage() {
           return;
         }
 
-        const data = await res.json() as { country?: string; state?: string };
+        const data = await res.json() as {
+          country?: string;
+          state?: string;
+          city?: string;
+          locality?: string;
+        };
 
         if (requestId !== pinRequestRef.current) return;
 
         const nextCountry = data.country || "";
         const nextState = data.state || "";
-        setForm(p => ({ ...p, country: nextCountry, state: nextState }));
+        const nextCity = (data.city || "").trim();
+        const nextLocality = (data.locality || "").trim();
+
+        setForm((p) => ({
+          ...p,
+          country: nextCountry,
+          state: nextState,
+          locationCity:
+            nextCity && (!p.locationCity.trim() || !touchedFields.locationCity)
+              ? nextCity
+              : p.locationCity,
+          locationLocality:
+            nextLocality && (!p.locationLocality.trim() || !touchedFields.locationLocality)
+              ? nextLocality
+              : p.locationLocality,
+        }));
 
         if (!nextCountry || !nextState) {
           setPinLookupMessage("No country/state found for this pin code. You can still continue.");
@@ -1070,7 +1192,16 @@ export default function UploadPropertyPage() {
 
     const t = setTimeout(fetchPinData, 500);
     return () => clearTimeout(t);
-  }, [form.zipCode, form.country, form.state, isEditMode, touchedFields.zipCode, set]);
+  }, [
+    form.zipCode,
+    form.country,
+    form.state,
+    isEditMode,
+    touchedFields.zipCode,
+    touchedFields.locationCity,
+    touchedFields.locationLocality,
+    set,
+  ]);
 
   const showLocationToast = (message: string) => {
     const now = Date.now();
@@ -1079,6 +1210,34 @@ export default function UploadPropertyPage() {
       lastLocationToastAt.current = now;
     }
   };
+
+  const applyAutoLocationContext = useCallback((payload: {
+    city?: string;
+    locality?: string;
+    country?: string;
+    state?: string;
+  }) => {
+    const city = (payload.city || "").trim();
+    const locality = (payload.locality || "").trim();
+    const country = (payload.country || "").trim();
+    const state = (payload.state || "").trim();
+
+    if (!city && !locality && !country && !state) return;
+
+    setForm((prev) => ({
+      ...prev,
+      country: country || prev.country,
+      state: state || prev.state,
+      locationCity:
+        city && (!prev.locationCity.trim() || !touchedFields.locationCity)
+          ? city
+          : prev.locationCity,
+      locationLocality:
+        locality && (!prev.locationLocality.trim() || !touchedFields.locationLocality)
+          ? locality
+          : prev.locationLocality,
+    }));
+  }, [touchedFields.locationCity, touchedFields.locationLocality]);
 
   // ── Location Autocomplete (Nominatim) ──
   const handleLocationInput = useCallback((val: string) => {
@@ -1145,17 +1304,20 @@ export default function UploadPropertyPage() {
                 displayName?: string;
                 country?: string;
                 state?: string;
+                city?: string;
+                locality?: string;
               };
               const preciseLocation = reverseData.displayName?.trim() || "";
               if (preciseLocation) {
                 searchValue = preciseLocation;
                 set("location", preciseLocation);
                 setLocationInputHint("Exact location extracted from Google Maps coordinates.");
-                setForm((prev) => ({
-                  ...prev,
-                  country: reverseData.country || prev.country,
-                  state: reverseData.state || prev.state,
-                }));
+                applyAutoLocationContext({
+                  country: reverseData.country,
+                  state: reverseData.state,
+                  city: reverseData.city,
+                  locality: reverseData.locality,
+                });
               }
             }
           } catch {
@@ -1174,7 +1336,11 @@ export default function UploadPropertyPage() {
         const stateParam = form.state ? `&state=${encodeURIComponent(form.state)}` : "";
         const res = await fetch(`/api/location-search?q=${encodeURIComponent(searchValue)}${countryParam}${stateParam}`);
         if (res.ok) {
-          const data = await res.json() as { suggestions?: LocationSuggestion[]; throttled?: boolean; message?: string };
+          const data = await res.json() as {
+            suggestions?: LocationSuggestion[];
+            throttled?: boolean;
+            message?: string;
+          };
           if (data.throttled && data.message) {
             showLocationToast(data.message);
           }
@@ -1194,7 +1360,7 @@ export default function UploadPropertyPage() {
       }
       finally { setLocationLoading(false); }
     }, 400);
-  }, [form.country, form.state, set]);
+  }, [applyAutoLocationContext, form.country, form.state, set]);
 
   const handleUseCurrentLocation = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -1203,75 +1369,93 @@ export default function UploadPropertyPage() {
     }
 
     setIsDetectingLocation(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
+    const applyCurrentLocation = async () => {
+      try {
+        const position = await getBestCurrentPosition();
         const latitude = Number(position.coords.latitude.toFixed(6));
         const longitude = Number(position.coords.longitude.toFixed(6));
+        const accuracy = Number(position.coords.accuracy || 0);
         const coords = `${latitude},${longitude}`;
 
-        const applyCurrentLocation = async () => {
-          try {
-            const res = await fetch(
-              `/api/reverse-geocode?lat=${encodeURIComponent(String(latitude))}&lng=${encodeURIComponent(String(longitude))}`
-            );
+        if (accuracy > 6000) {
+          toast.error(
+            `Location accuracy is too low (about ${formatAccuracy(accuracy)}). Please turn on GPS/high-accuracy mode and try again.`
+          );
+          return;
+        }
 
-            if (res.ok) {
-              const data = await res.json() as {
-                displayName?: string;
-                country?: string;
-                state?: string;
-              };
+        let resolvedReadableAddress = false;
 
-              const displayName = data.displayName?.trim() || "";
-              if (displayName) {
-                set("location", displayName);
-                setForm((p) => ({
-                  ...p,
-                  country: data.country || p.country,
-                  state: data.state || p.state,
-                }));
-                setLocationInputHint("Current location detected and converted to a readable address.");
-                toast.success("Current location detected successfully.");
-                return;
-              }
+        try {
+          const res = await fetch(
+            `/api/reverse-geocode?lat=${encodeURIComponent(String(latitude))}&lng=${encodeURIComponent(String(longitude))}`
+          );
+
+          if (res.ok) {
+            const data = (await res.json()) as {
+              displayName?: string;
+              country?: string;
+              state?: string;
+              city?: string;
+              locality?: string;
+            };
+
+            const displayName = data.displayName?.trim() || "";
+            if (displayName) {
+              resolvedReadableAddress = true;
+              set("location", displayName);
+              applyAutoLocationContext({
+                country: data.country,
+                state: data.state,
+                city: data.city,
+                locality: data.locality,
+              });
+
+              const accuracyNote = formatAccuracy(accuracy);
+              setLocationInputHint(`Current location detected (${accuracyNote}) and converted to a readable address.`);
+              toast.success("Current location detected successfully.");
             }
-
-            set("location", coords);
-            setLocationInputHint("Using current coordinates. You can type an address or landmark to replace this.");
-            toast.success("Current coordinates added successfully.");
-            showLocationToast("Could not resolve a readable address. Coordinates were used instead.");
-          } catch {
-            set("location", coords);
-            setLocationInputHint("Using current coordinates. You can type an address or landmark to replace this.");
-            toast.success("Current coordinates added successfully.");
-            showLocationToast("Could not convert coordinates to an address right now.");
-          } finally {
-            setShowSuggestions(false);
-            setLocationSuggestions([]);
-            setIsDetectingLocation(false);
           }
-        };
+        } catch {
+          // fall back to coordinates below
+        }
 
-        void applyCurrentLocation();
-      },
-      (error) => {
-        if (error.code === error.PERMISSION_DENIED) {
+        if (!resolvedReadableAddress) {
+          set("location", coords);
+          setLocationInputHint(
+            `Using current coordinates (${formatAccuracy(accuracy)}). You can type an address or landmark to replace this.`
+          );
+          toast.success("Current coordinates added successfully.");
+          showLocationToast("Could not resolve a readable address. Coordinates were used instead.");
+        }
+
+        if (accuracy > 1500) {
+          showLocationToast(
+            `Current position is approximate (${formatAccuracy(accuracy)}). If this looks wrong, enable GPS and retry.`
+          );
+        }
+
+        setShowSuggestions(false);
+        setLocationSuggestions([]);
+      } catch (error) {
+        const geolocationError = error as { code?: number } | undefined;
+        const code = geolocationError?.code;
+
+        if (code === 1) {
           toast.error("Location access denied. Please allow location permission and try again.");
-        } else if (error.code === error.POSITION_UNAVAILABLE) {
+        } else if (code === 2) {
           toast.error("Unable to determine your current location.");
-        } else if (error.code === error.TIMEOUT) {
+        } else if (code === 3) {
           toast.error("Location request timed out. Please try again.");
         } else {
           toast.error("Failed to get current location.");
         }
+      } finally {
         setIsDetectingLocation(false);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 300000,
       }
-    );
+    };
+
+    void applyCurrentLocation();
   };
 
   const validateImageRatio = async (
@@ -1631,6 +1815,12 @@ export default function UploadPropertyPage() {
     const normalizedVideoUrl = form.videoUrl.trim();
     const parsedLocation = parseLocationInput(form.location);
     const normalizedLocation = parsedLocation.mapQuery.trim();
+    const canonicalLocation = extractCanonicalLocationFields({
+      location: normalizedLocation,
+      address: form.address,
+      explicitCity: form.locationCity,
+      explicitLocality: form.locationLocality,
+    });
 
     const submitErrors = computeLiveValidationErrors(true);
     const firstError = getFirstValidationErrorMessage(submitErrors);
@@ -1646,6 +1836,11 @@ export default function UploadPropertyPage() {
 
     if (totalGalleryCount === 0) {
       toast.error("Please upload at least one gallery image");
+      return;
+    }
+
+    if (!canonicalLocation.city) {
+      toast.error("City is required");
       return;
     }
 
@@ -1820,6 +2015,8 @@ export default function UploadPropertyPage() {
         description: form.description,
         address: form.address,
         location: normalizedLocation,
+        location_city: canonicalLocation.city,
+        location_locality: canonicalLocation.locality || undefined,
         zip_code: form.zipCode,
         country: form.country,
         state: form.state,
@@ -2121,7 +2318,7 @@ export default function UploadPropertyPage() {
     }
   };
 
-  const mapLocationQuery = parseLocationInput(form.location).mapQuery || "India";
+  const mapLocationQuery = parseLocationInput(form.location).mapQuery || form.locationCity || "India";
 
   if (isEditMode && isLoadingEditData) {
     return <EditPageSkeleton />;
@@ -2198,7 +2395,7 @@ export default function UploadPropertyPage() {
               >
                 {thumbnailPreviewUrl ? (
                   <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden">
-                    <Image src={thumbnailPreviewUrl} alt="Thumbnail preview" fill className="object-cover" />
+                    <Image src={thumbnailPreviewUrl} alt="Thumbnail preview" fill unoptimized={isRemoteImageSrc(thumbnailPreviewUrl)} className="object-cover" />
                     <div className="absolute left-2 bottom-2 bg-[#1A56DB] text-white text-[10px] font-semibold px-2 py-1 rounded-full">Thumbnail</div>
                     <div className="absolute top-2 right-2 flex gap-2">
                       <button
@@ -2277,7 +2474,7 @@ export default function UploadPropertyPage() {
 
                 return (
                 <div key={i} className="w-[160px] sm:w-[200px] aspect-[16/9] bg-[#E5E7EB] rounded-xl relative overflow-hidden group border border-[#CBD5E1]">
-                  <Image src={url} alt={`Gallery ${i + 1}`} fill className="object-cover" />
+                  <Image src={url} alt={`Gallery ${i + 1}`} fill unoptimized={isRemoteImageSrc(url)} className="object-cover" />
                   {!isExistingGalleryItem && (
                     <button
                       type="button"
@@ -2404,10 +2601,26 @@ export default function UploadPropertyPage() {
                 {showSuggestions && locationSuggestions.length > 0 && (
                   <div className="absolute z-50 w-full mt-1 bg-white border border-[#E5E7EB] rounded-2xl shadow-lg overflow-hidden max-h-[200px] overflow-y-auto">
                     {locationSuggestions.map((s, idx) => (
-                      <button key={idx} type="button" onClick={() => { set("location", s.label); setShowSuggestions(false); }}
+                      <button key={idx} type="button" onClick={() => {
+                        set("location", s.label);
+                        applyAutoLocationContext({
+                          country: s.country,
+                          state: s.state,
+                          city: s.city,
+                          locality: s.locality,
+                        });
+                        setShowSuggestions(false);
+                      }}
                         className="w-full text-left px-4 py-3 text-sm text-[#111827] hover:bg-[#EFF6FF] transition-colors border-b border-[#F3F4F6] last:border-b-0 flex items-start gap-2">
                         <svg className="w-4 h-4 mt-0.5 shrink-0 text-[#1A56DB]" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" /><circle cx="12" cy="10" r="3" /></svg>
-                        <span className="line-clamp-2">{s.label}</span>
+                        <span className="flex flex-col">
+                          <span className="line-clamp-2">{s.label}</span>
+                          {(s.city || s.locality || s.state || s.country) ? (
+                            <span className="text-[11px] text-[#6B7280] mt-0.5 line-clamp-1">
+                              {[s.locality, s.city, s.state, s.country].filter(Boolean).join(", ")}
+                            </span>
+                          ) : null}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -2420,6 +2633,27 @@ export default function UploadPropertyPage() {
                 )}
                 <p className="text-[11px] text-[#6B7280] mt-1.5">Suggestions are automatically prioritized by the detected country from your pin code.</p>
                 <InlineError message={liveValidationErrors.location} />
+              </div>
+              <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+                <div>
+                  <Label>City*</Label>
+                  <Input
+                    placeholder="Enter city (for filter results)"
+                    value={form.locationCity}
+                    name="locationCity"
+                    onChange={(e) => set("locationCity", e.target.value)}
+                  />
+                  <InlineError message={liveValidationErrors.locationCity} />
+                </div>
+                <div>
+                  <Label>Locality / Area (optional)</Label>
+                  <Input
+                    placeholder="Example: Salt Lake Sector 5"
+                    value={form.locationLocality}
+                    name="locationLocality"
+                    onChange={(e) => set("locationLocality", e.target.value)}
+                  />
+                </div>
               </div>
             </div>
             <div className="w-full h-[300px] sm:h-[400px] bg-gray-100 rounded-2xl overflow-hidden mt-2 relative border border-[#E5E7EB]">
@@ -2640,7 +2874,7 @@ export default function UploadPropertyPage() {
               <div onClick={() => tourImageRef.current?.click()} className="border border-dashed border-[#CBD5E1] rounded-2xl flex flex-col items-center justify-center p-8 bg-white hover:bg-[#F8FAFC] transition-colors cursor-pointer">
                 {tourImagePreview ? (
                   <div className="relative w-full max-w-[320px] aspect-[16/9] rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#F8FAFC]">
-                    <Image src={tourImagePreview} alt="Tour preview" fill className="object-contain" />
+                    <Image src={tourImagePreview} alt="Tour preview" fill unoptimized={isRemoteImageSrc(tourImagePreview)} className="object-contain" />
                     <button
                       type="button"
                       onClick={(e) => {
@@ -2734,7 +2968,7 @@ export default function UploadPropertyPage() {
                     <div onClick={() => floorImageRefs.current[fi]?.click()} className="flex-1 border border-dashed border-[#CBD5E1] rounded-2xl flex items-center justify-center p-4 bg-white hover:bg-gray-50 transition-colors cursor-pointer min-h-[120px]">
                       {floor.floorImagePreview ? (
                         <div className="relative w-full max-w-[320px] aspect-[16/9] rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#F8FAFC]">
-                          <Image src={floor.floorImagePreview} alt="Floor" fill className="object-contain" />
+                          <Image src={floor.floorImagePreview} alt="Floor" fill unoptimized={isRemoteImageSrc(floor.floorImagePreview)} className="object-contain" />
                           <button
                             type="button"
                             onClick={(e) => {

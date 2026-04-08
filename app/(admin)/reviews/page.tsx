@@ -6,12 +6,13 @@ export const dynamic = "force-dynamic";
 export default async function ReviewsPage({
   searchParams,
 }: {
-  searchParams: { page?: string; rating?: string; search?: string };
+  searchParams: Promise<{ page?: string; rating?: string; search?: string }>;
 }) {
-  const page = Number(searchParams.page) || 1;
+  const params = await searchParams;
+  const page = Number(params.page) || 1;
   const filters = {
-    rating: Number(searchParams.rating) || 0,
-    search: searchParams.search || "",
+    rating: Number(params.rating) || 0,
+    search: params.search || "",
   };
 
   const [result, reviewStats] = await Promise.all([

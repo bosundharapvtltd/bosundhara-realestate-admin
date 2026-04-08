@@ -1,11 +1,11 @@
-"use server";
+﻿"use server";
 
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/auth";
 import type { DashboardStats } from "@/lib/types";
 
 export async function getDashboardStats(): Promise<DashboardStats> {
-  requireAdmin();
+  await requireAdmin();
 
   const [
     { count: totalProperties },
@@ -61,7 +61,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 }
 
 export async function getRecentProperties() {
-  requireAdmin();
+  await requireAdmin();
 
   const { data, error } = await supabaseAdmin
     .from("properties")
@@ -84,7 +84,7 @@ export async function getRecentProperties() {
 }
 
 export async function getRecentMessages() {
-  requireAdmin();
+  await requireAdmin();
 
   const { data, error } = await supabaseAdmin
     .from("contact_messages")
@@ -101,7 +101,7 @@ export async function getRecentMessages() {
 }
 
 export async function getRecentReviews() {
-  requireAdmin();
+  await requireAdmin();
 
   const { data, error } = await supabaseAdmin
     .from("property_reviews")
@@ -124,7 +124,7 @@ export async function getRecentReviews() {
 }
 
 /**
- * GET INSIGHTS DATA — time-series counts for properties, messages, reviews
+ * GET INSIGHTS DATA â€” time-series counts for properties, messages, reviews
  */
 export async function getInsightsData(
   fromDate: string,
@@ -134,7 +134,7 @@ export async function getInsightsData(
   messages: { date: string; count: number }[];
   reviews: { date: string; count: number }[];
 }> {
-  requireAdmin();
+  await requireAdmin();
 
   const [{ data: propsData }, { data: msgsData }, { data: revsData }] =
     await Promise.all([
@@ -174,3 +174,4 @@ export async function getInsightsData(
     reviews: groupByDate(revsData),
   };
 }
+

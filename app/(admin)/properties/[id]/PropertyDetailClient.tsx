@@ -91,6 +91,9 @@ const getYouTubeEmbedUrl = (url: string): string | null => {
   }
 };
 
+const isRemoteImageSrc = (src: string | null | undefined) =>
+  typeof src === "string" && /^https?:\/\//i.test(src);
+
 const extractIframeSrc = (code: string | undefined): string => {
   if (!code) return "";
   const m = code.match(/src=["']([^"']+)["']/i);
@@ -914,6 +917,7 @@ export default function PropertyDetailClient({
                         src={img.image_url}
                         alt="Gallery"
                         fill
+                        unoptimized={isRemoteImageSrc(img.image_url)}
                         className="object-cover"
                         sizes="150px"
                       />

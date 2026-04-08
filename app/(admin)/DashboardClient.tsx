@@ -45,6 +45,9 @@ const statCards = [
   { label: "Total Users", key: "totalUsers" as keyof DashboardStats, icon: Users, iconBg: "bg-pink-100", iconColor: "text-pink-600" },
 ];
 
+const isRemoteImageSrc = (src: string | null | undefined) =>
+  typeof src === "string" && /^https?:\/\//i.test(src);
+
 /* ──────────────────────────────────────────────────── */
 /*  Interactive Insights Chart with tabs & date range   */
 /* ──────────────────────────────────────────────────── */
@@ -453,7 +456,7 @@ export default function DashboardClient({
                           <div className="flex items-start gap-4">
                             <div className="relative w-28 h-20 rounded-md overflow-hidden bg-slate-100 flex-shrink-0 shadow-sm">
                               {prop.thumbnail_image_url ? (
-                                <Image src={prop.thumbnail_image_url} alt={prop.title} fill className="object-cover" sizes="112px" />
+                                <Image src={prop.thumbnail_image_url} alt={prop.title} fill unoptimized={isRemoteImageSrc(prop.thumbnail_image_url)} className="object-cover" sizes="112px" />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center">
                                   <Building2 className="w-6 h-6 text-slate-300" />

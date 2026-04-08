@@ -82,11 +82,8 @@ function extractLocationFromGoogleUrl(rawUrl: string): ParsedResolvedLocation {
 
 function isAllowedGoogleMapsHost(url: URL): boolean {
   const host = url.hostname.toLowerCase();
-  return (
-    host.includes("google.") ||
-    host.includes("maps.app.goo.gl") ||
-    host === "goo.gl"
-  );
+  const isGoogleDomain = /^(?:[a-z0-9-]+\.)*google\.[a-z.]{2,}$/i.test(host);
+  return isGoogleDomain || host === "maps.app.goo.gl" || host === "goo.gl";
 }
 
 export async function GET(request: NextRequest) {
@@ -138,6 +135,17 @@ export async function GET(request: NextRequest) {
     });
 
     const finalUrl = response.url || rawUrl;
+    let finalParsed: URL;
+    try {
+      finalParsed = new URL(finalUrl);
+    } catch {
+      return NextResponse.json({ query: "", latitude: null, longitude: null }, { status: 400 });
+    }
+
+    if (!isAllowedGoogleMapsHost(finalParsed)) {
+      return NextResponse.json({ query: "", latitude: null, longitude: null }, { status: 400 });
+    }
+
     const parsedFinal = extractLocationFromGoogleUrl(finalUrl);
     if (parsedFinal.didExtract) {
       return NextResponse.json({

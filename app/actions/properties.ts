@@ -1,12 +1,157 @@
-"use server";
+﻿"use server";
 
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import type { Property } from "@/lib/types";
+import {
+  buildLocationFilterOptions,
+  extractCanonicalLocationFields,
+  expandLocationSearchTerms,
+  type LocationSourceRow,
+  normalizeLocationText,
+  sanitizeLocationSearchTerm,
+} from "@/lib/location-utils";
 
 const buildFallbackAdminId = (adminEmail: string) =>
   `admin_${adminEmail.replace(/[^a-zA-Z0-9]/g, "_")}`;
+
+type DatabaseErrorLike = { code?: string; message?: string } | null | undefined;
+
+let canonicalLocationColumnsSupported: boolean | null = null;
+
+const isMissingColumnError = (error: DatabaseErrorLike, columnName: string) => {
+  if (!error) return false;
+  if (error.code !== "42703" && !/column\s+.+\s+does\s+not\s+exist/i.test(error.message || "")) {
+    return false;
+  }
+
+  const message = (error.message || "").toLowerCase();
+  return message.includes(columnName.toLowerCase());
+};
+
+const canUseCanonicalLocationColumns = async () => {
+  if (canonicalLocationColumnsSupported !== null) {
+    return canonicalLocationColumnsSupported;
+  }
+
+  const probe = await supabaseAdmin
+    .from("properties")
+    .select("location_city")
+    .limit(1);
+
+  if (isMissingColumnError(probe.error, "location_city")) {
+    canonicalLocationColumnsSupported = false;
+    return false;
+  }
+
+  canonicalLocationColumnsSupported = true;
+  return true;
+};
+
+const PROPERTY_IMAGES_BUCKET = "property-images";
+
+type PropertyDeleteAssetSnapshot = {
+  thumbnail_image_url?: string | null;
+  virtual_tour_type?: string | null;
+  virtual_tour_data?: string | null;
+  floors?: unknown;
+  images?: Array<{ image_url?: string | null }> | null;
+  attachments?: Array<{ file_url?: string | null }> | null;
+};
+
+const isHttpUrl = (value: unknown): value is string =>
+  typeof value === "string" && /^https?:\/\//i.test(value);
+
+const getStoragePathFromPublicUrl = (publicUrl: string, bucket: string): string | null => {
+  try {
+    const parsed = new URL(publicUrl);
+    const marker = `/storage/v1/object/public/${bucket}/`;
+    const markerIndex = parsed.pathname.indexOf(marker);
+
+    if (markerIndex === -1) {
+      return null;
+    }
+
+    const rawPath = parsed.pathname.slice(markerIndex + marker.length);
+    if (!rawPath) {
+      return null;
+    }
+
+    return decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+};
+
+const extractFloorImageUrls = (floors: unknown): string[] => {
+  if (!Array.isArray(floors)) return [];
+
+  return floors
+    .map((floor) => {
+      if (!floor || typeof floor !== "object") return "";
+      const floorImageUrl = (floor as { floorImageUrl?: unknown }).floorImageUrl;
+      return typeof floorImageUrl === "string" ? floorImageUrl : "";
+    })
+    .filter((url) => isHttpUrl(url));
+};
+
+const collectPropertyStoragePublicUrls = (snapshot: PropertyDeleteAssetSnapshot): string[] => {
+  const urls: string[] = [];
+
+  if (isHttpUrl(snapshot.thumbnail_image_url)) {
+    urls.push(snapshot.thumbnail_image_url);
+  }
+
+  if (
+    snapshot.virtual_tour_type === "image" &&
+    isHttpUrl(snapshot.virtual_tour_data)
+  ) {
+    urls.push(snapshot.virtual_tour_data);
+  }
+
+  (snapshot.images || []).forEach((image) => {
+    if (isHttpUrl(image?.image_url)) {
+      urls.push(image.image_url);
+    }
+  });
+
+  (snapshot.attachments || []).forEach((attachment) => {
+    if (isHttpUrl(attachment?.file_url)) {
+      urls.push(attachment.file_url);
+    }
+  });
+
+  urls.push(...extractFloorImageUrls(snapshot.floors));
+
+  return Array.from(new Set(urls));
+};
+
+const deletePropertyStorageObjects = async (publicUrls: string[]) => {
+  if (!publicUrls.length) {
+    return;
+  }
+
+  const uniquePaths = Array.from(
+    new Set(
+      publicUrls
+        .map((url) => getStoragePathFromPublicUrl(url, PROPERTY_IMAGES_BUCKET))
+        .filter((path): path is string => Boolean(path))
+    )
+  );
+
+  if (!uniquePaths.length) {
+    return;
+  }
+
+  const { error } = await supabaseAdmin.storage
+    .from(PROPERTY_IMAGES_BUCKET)
+    .remove(uniquePaths);
+
+  if (error) {
+    throw new Error(`Failed to delete storage assets: ${error.message}`);
+  }
+};
 
 async function resolveAdminUserId(): Promise<{ id: string } | null> {
   const adminEmail = process.env.ADMIN_EMAIL?.trim();
@@ -55,18 +200,19 @@ export async function getAllProperties(
   filters?: {
     status?: string;
     property_type?: string;
+    location?: string;
     search?: string;
     date?: string;
     user_id?: string;
   }
 ) {
-  requireAdmin();
+  await requireAdmin();
 
   let query = supabaseAdmin
     .from("properties")
     .select(
       `
-      id, user_id, title, description, address, location, price,
+      id, user_id, title, description, address, location, location_city, location_locality, price,
       status_type, property_type, bedrooms, bathrooms, square_footage,
       thumbnail_image_url, published_status, is_featured, created_at, updated_at,
       agent:user_id(full_name, email, phone_number)
@@ -81,6 +227,51 @@ export async function getAllProperties(
 
   if (filters?.property_type && filters.property_type !== "all") {
     query = query.eq("property_type", filters.property_type);
+  }
+
+  if (filters?.location && filters.location !== "all") {
+    const supportsCanonicalColumns = await canUseCanonicalLocationColumns();
+
+    if (supportsCanonicalColumns) {
+      query = query.ilike("location_city", normalizeLocationText(filters.location));
+    } else {
+      let contextQuery = supabaseAdmin
+        .from("properties")
+        .select("location, address");
+
+      if (filters?.status && filters.status !== "all") {
+        contextQuery = contextQuery.eq("published_status", filters.status);
+      }
+
+      if (filters?.property_type && filters.property_type !== "all") {
+        contextQuery = contextQuery.eq("property_type", filters.property_type);
+      }
+
+      const { data: locationRows } = await contextQuery;
+
+      const terms = expandLocationSearchTerms(
+        filters.location,
+        (locationRows || []) as LocationSourceRow[]
+      )
+        .map((term) => sanitizeLocationSearchTerm(term))
+        .filter(Boolean);
+
+      if (terms.length > 0) {
+        const ilikeClauses = Array.from(
+          new Set(
+            terms.flatMap((term) => [
+              `location.ilike.%${term}%`,
+              `address.ilike.%${term}%`,
+              `state.ilike.%${term}%`,
+            ])
+          )
+        );
+
+        if (ilikeClauses.length > 0) {
+          query = query.or(ilikeClauses.join(","));
+        }
+      }
+    }
   }
 
   if (filters?.user_id) {
@@ -125,7 +316,7 @@ export async function getAllProperties(
  * GET ADMIN OWNED PROPERTIES
  */
 export async function getAdminOwnedProperties() {
-  requireAdmin();
+  await requireAdmin();
 
   const adminUser = await resolveAdminUserId();
   if (!adminUser) {
@@ -135,13 +326,95 @@ export async function getAdminOwnedProperties() {
   return getAllProperties(1, 1000, { user_id: adminUser.id });
 }
 
+export async function getPropertyLocationFilterOptions(filters?: {
+  status?: string;
+  property_type?: string;
+}): Promise<string[]> {
+  await requireAdmin();
+
+  const supportsCanonicalColumns = await canUseCanonicalLocationColumns();
+
+  let query = supabaseAdmin
+    .from("properties")
+    .select(
+      supportsCanonicalColumns
+        ? "location, address, location_city, location_locality"
+        : "location, address"
+    );
+
+  if (filters?.status && filters.status !== "all") {
+    query = query.eq("published_status", filters.status);
+  }
+
+  if (filters?.property_type && filters.property_type !== "all") {
+    query = query.eq("property_type", filters.property_type);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    if (isMissingColumnError(error, "location_city")) {
+      canonicalLocationColumnsSupported = false;
+      let legacyQuery = supabaseAdmin
+        .from("properties")
+        .select("location, address");
+
+      if (filters?.status && filters.status !== "all") {
+        legacyQuery = legacyQuery.eq("published_status", filters.status);
+      }
+
+      if (filters?.property_type && filters.property_type !== "all") {
+        legacyQuery = legacyQuery.eq("property_type", filters.property_type);
+      }
+
+      const legacyResult = await legacyQuery;
+
+      if (legacyResult.error) {
+        console.error("Error fetching location filter options:", legacyResult.error);
+        return [];
+      }
+
+      return buildLocationFilterOptions((legacyResult.data || []) as LocationSourceRow[]);
+    }
+
+    console.error("Error fetching location filter options:", error);
+    return [];
+  }
+
+  const rows = (data || []) as Array<{
+    location?: string | null;
+    address?: string | null;
+    location_city?: string | null;
+    location_locality?: string | null;
+  }>;
+
+  if (supportsCanonicalColumns) {
+    return Array.from(
+      new Set(
+        rows
+          .map((row) =>
+            extractCanonicalLocationFields({
+              location: row.location,
+              address: row.address,
+              explicitCity: row.location_city,
+              explicitLocality: row.location_locality,
+            }).city
+          )
+          .map((city) => normalizeLocationText(city))
+          .filter(Boolean)
+      )
+    ).sort((a, b) => a.localeCompare(b));
+  }
+
+  return buildLocationFilterOptions(rows as LocationSourceRow[]);
+}
+
 /**
  * GET SINGLE PROPERTY for details/editing
  */
 export async function getPropertyById(
   propertyId: string
 ): Promise<Property | null> {
-  requireAdmin();
+  await requireAdmin();
 
   const { data, error } = await supabaseAdmin
     .from("properties")
@@ -171,7 +444,7 @@ export async function approveProperty(
   propertyId: string,
   adminNotes?: string
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   const { error } = await supabaseAdmin
     .from("properties")
@@ -199,7 +472,7 @@ export async function rejectProperty(
   propertyId: string,
   reason: string
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   const { error } = await supabaseAdmin
     .from("properties")
@@ -225,7 +498,7 @@ export async function rejectProperty(
 export async function markAsSold(
   propertyId: string
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   const { error } = await supabaseAdmin
     .from("properties")
@@ -250,7 +523,7 @@ export async function markAsSold(
 export async function markAsUnsold(
   propertyId: string
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   const { error } = await supabaseAdmin
     .from("properties")
@@ -275,7 +548,39 @@ export async function markAsUnsold(
 export async function deleteProperty(
   propertyId: string
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
+
+  const { data: assetSnapshot, error: assetError } = await supabaseAdmin
+    .from("properties")
+    .select(
+      `
+      thumbnail_image_url,
+      virtual_tour_type,
+      virtual_tour_data,
+      floors,
+      images:property_images(image_url),
+      attachments:property_attachments(file_url)
+    `
+    )
+    .eq("id", propertyId)
+    .single();
+
+  if (assetError || !assetSnapshot) {
+    return { success: false, error: "Property assets not found" };
+  }
+
+  const storageUrls = collectPropertyStoragePublicUrls(
+    assetSnapshot as PropertyDeleteAssetSnapshot
+  );
+
+  try {
+    await deletePropertyStorageObjects(storageUrls);
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to delete property assets",
+    };
+  }
 
   const { error } = await supabaseAdmin
     .from("properties")
@@ -299,7 +604,7 @@ export async function toggleFeatured(
   propertyId: string,
   isFeatured: boolean
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   const { error } = await supabaseAdmin
     .from("properties")
@@ -323,6 +628,8 @@ export async function createPropertyAdmin(payload: {
   description: string;
   address: string;
   location: string;
+  location_city?: string;
+  location_locality?: string;
   zip_code?: string;
   country?: string;
   state?: string;
@@ -364,7 +671,7 @@ export async function createPropertyAdmin(payload: {
     file_size_bytes: number;
   }[];
 }): Promise<{ success: boolean; error?: string; property_id?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   const adminUser = await resolveAdminUserId();
   if (!adminUser) {
@@ -374,7 +681,14 @@ export async function createPropertyAdmin(payload: {
     };
   }
 
-  const insertPayload = {
+  const canonicalLocation = extractCanonicalLocationFields({
+    location: payload.location,
+    address: payload.address,
+    explicitCity: payload.location_city,
+    explicitLocality: payload.location_locality,
+  });
+
+  const insertPayload: Record<string, unknown> = {
     user_id: adminUser.id,
     title: payload.title,
     description: payload.description,
@@ -413,11 +727,31 @@ export async function createPropertyAdmin(payload: {
     approved_by: null,
   };
 
-  const { data: property, error: insertError } = await supabaseAdmin
+  const supportsCanonicalColumns = await canUseCanonicalLocationColumns();
+  if (supportsCanonicalColumns && canonicalLocation.city) {
+    insertPayload.location_city = canonicalLocation.city;
+    insertPayload.location_locality = canonicalLocation.locality || null;
+  }
+
+  let insertResult = await supabaseAdmin
     .from("properties")
     .insert(insertPayload)
     .select("id")
     .single();
+
+  if (isMissingColumnError(insertResult.error, "location_city")) {
+    canonicalLocationColumnsSupported = false;
+    delete insertPayload.location_city;
+    delete insertPayload.location_locality;
+
+    insertResult = await supabaseAdmin
+      .from("properties")
+      .insert(insertPayload)
+      .select("id")
+      .single();
+  }
+
+  const { data: property, error: insertError } = insertResult;
 
   if (insertError || !property) {
     return {
@@ -477,7 +811,13 @@ export async function updatePropertyAdmin(
   propertyId: string,
   payload: any
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
+
+  const { data: existingProperty } = await supabaseAdmin
+    .from("properties")
+    .select("location, address")
+    .eq("id", propertyId)
+    .single();
 
   const updateData: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
@@ -521,16 +861,48 @@ export async function updatePropertyAdmin(
   assignIfDefined("agent_contact_type");
   assignIfDefined("nearby_places");
 
+  const supportsCanonicalColumns = await canUseCanonicalLocationColumns();
+  const hasLocationInputChange =
+    payload.location !== undefined ||
+    payload.address !== undefined ||
+    payload.location_city !== undefined ||
+    payload.location_locality !== undefined;
+
+  if (supportsCanonicalColumns && hasLocationInputChange) {
+    const canonicalLocation = extractCanonicalLocationFields({
+      location: payload.location ?? existingProperty?.location,
+      address: payload.address ?? existingProperty?.address,
+      explicitCity: payload.location_city,
+      explicitLocality: payload.location_locality,
+    });
+
+    updateData.location_city = canonicalLocation.city || null;
+    updateData.location_locality = canonicalLocation.locality || null;
+  }
+
   if (payload.agent_contact_type === "current") {
     updateData.agent_contact = null;
   } else {
     assignIfDefined("agent_contact");
   }
 
-  const { error: updateError } = await supabaseAdmin
+  let updateResult = await supabaseAdmin
     .from("properties")
     .update(updateData)
     .eq("id", propertyId);
+
+  if (isMissingColumnError(updateResult.error, "location_city")) {
+    canonicalLocationColumnsSupported = false;
+    delete updateData.location_city;
+    delete updateData.location_locality;
+
+    updateResult = await supabaseAdmin
+      .from("properties")
+      .update(updateData)
+      .eq("id", propertyId);
+  }
+
+  const { error: updateError } = updateResult;
 
   if (updateError) {
     return { success: false, error: updateError.message };
@@ -610,3 +982,4 @@ export async function updatePropertyAdmin(
   revalidatePath("/");
   return { success: true };
 }
+

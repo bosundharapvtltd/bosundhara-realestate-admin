@@ -84,6 +84,8 @@ export interface Property {
   description: string;
   address: string;
   location: string;
+  location_city?: string;
+  location_locality?: string;
   zip_code?: string;
   country?: string;
   state?: string;

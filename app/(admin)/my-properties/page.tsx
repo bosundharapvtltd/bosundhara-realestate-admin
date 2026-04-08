@@ -52,6 +52,9 @@ interface Property {
 
 type PropertyFilter = "all" | "approved" | "pending" | "rejected" | "sold";
 
+const isRemoteImageSrc = (src: string | null | undefined) =>
+  typeof src === "string" && /^https?:\/\//i.test(src);
+
 export default function MyPropertiesPage() {
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -367,6 +370,7 @@ export default function MyPropertiesPage() {
                                   src={property.thumbnail_image_url}
                                   alt={property.title}
                                   fill
+                                  unoptimized={isRemoteImageSrc(property.thumbnail_image_url)}
                                   className="object-cover"
                                   sizes="56px"
                                 />

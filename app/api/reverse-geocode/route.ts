@@ -8,6 +8,12 @@ type NominatimReverseResponse = {
     city?: string;
     town?: string;
     village?: string;
+    municipality?: string;
+    suburb?: string;
+    neighbourhood?: string;
+    quarter?: string;
+    city_district?: string;
+    hamlet?: string;
     postcode?: string;
   };
 };
@@ -40,7 +46,7 @@ export async function GET(request: NextRequest) {
           "Accept-Language": "en",
           "User-Agent": "bosundhara-realestate/1.0 (reverse-geocode)",
         },
-        next: { revalidate: 600 },
+        cache: "no-store",
         signal: AbortSignal.timeout(5000),
       }
     );
@@ -50,12 +56,26 @@ export async function GET(request: NextRequest) {
     }
 
     const data = (await response.json()) as NominatimReverseResponse;
+    const city =
+      data.address?.city ||
+      data.address?.town ||
+      data.address?.village ||
+      data.address?.municipality ||
+      "";
+    const locality =
+      data.address?.suburb ||
+      data.address?.neighbourhood ||
+      data.address?.quarter ||
+      data.address?.city_district ||
+      data.address?.hamlet ||
+      "";
 
     return NextResponse.json({
       displayName: data.display_name || "",
       country: data.address?.country || "",
       state: data.address?.state || "",
-      city: data.address?.city || data.address?.town || data.address?.village || "",
+      city,
+      locality,
       postcode: data.address?.postcode || "",
       latitude,
       longitude,

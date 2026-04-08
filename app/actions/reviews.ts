@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/auth";
@@ -13,7 +13,7 @@ export async function getAllReviews(
   limit: number = 10,
   filters?: { rating?: number; search?: string }
 ) {
-  requireAdmin();
+  await requireAdmin();
 
   let query = supabaseAdmin
     .from("property_reviews")
@@ -60,7 +60,7 @@ export async function getAllReviews(
 export async function deleteReview(
   reviewId: string
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   // Also delete associated feedback
   await supabaseAdmin
@@ -86,7 +86,7 @@ export async function deleteReview(
  * GET REVIEW STATS
  */
 export async function getReviewStats() {
-  requireAdmin();
+  await requireAdmin();
 
   const { data } = await supabaseAdmin
     .from("property_reviews")
@@ -116,3 +116,4 @@ export async function getReviewStats() {
 
   return { totalReviews, averageRating, ratingDistribution };
 }
+

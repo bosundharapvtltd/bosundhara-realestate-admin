@@ -51,6 +51,8 @@ type DraftData = {
     description?: string;
     address?: string;
     location?: string;
+    locationCity?: string;
+    locationLocality?: string;
     zipCode?: string;
     country?: string;
     state?: string;
@@ -92,6 +94,9 @@ type DraftData = {
   floors?: DraftFloor[];
   attachments?: DraftAttachment[];
 };
+
+const isRemoteImageSrc = (src: string | null | undefined) =>
+  typeof src === "string" && /^https?:\/\//i.test(src);
 
 const getStorageUploadErrorMessage = (label: string) => {
   const raw = getLastStorageUploadError() || "";
@@ -717,6 +722,8 @@ export default function PostPropertyPreviewPage() {
         description: contentData.description || "",
         address: contentData.address || "",
         location: normalizedLocation,
+        location_city: contentData.locationCity?.trim() || undefined,
+        location_locality: contentData.locationLocality?.trim() || undefined,
         zip_code: contentData.zipCode || "",
         country: contentData.country || "",
         state: contentData.state || "",
@@ -784,7 +791,7 @@ export default function PostPropertyPreviewPage() {
 
   const iframeSrc = extractIframeSrc(content?.virtualTourCode);
   const videoEmbedSrc = getYouTubeEmbedUrl(content?.videoUrl || "");
-  const mapQuery = encodeURIComponent(content?.location || content?.address || "India");
+  const mapQuery = encodeURIComponent(content?.location || content?.locationCity || content?.address || "India");
 
   return (
     <div className="bg-[#F8FAFC] pb-24 pt-16 font-sans min-h-screen">
@@ -806,6 +813,7 @@ export default function PostPropertyPreviewPage() {
                   src={heroImages[currentSlide]}
                   alt="Property View"
                   fill
+                  unoptimized={isRemoteImageSrc(heroImages[currentSlide])}
                   className="object-cover object-center scale-[1.02] opacity-90"
                   priority
                 />
@@ -1197,7 +1205,7 @@ export default function PostPropertyPreviewPage() {
                                     <div>
                                       {floorSources[idx] ? (
                                         <div className="w-full max-w-lg aspect-[16/9] rounded-lg border border-[#E5E7EB] overflow-hidden bg-[#F8FAFC]">
-                                          <Image src={floorSources[idx]} alt={`Floor ${idx + 1}`} width={600} height={400} className="w-full h-full object-cover" />
+                                          <Image src={floorSources[idx]} alt={`Floor ${idx + 1}`} width={600} height={400} unoptimized={isRemoteImageSrc(floorSources[idx])} className="w-full h-full object-cover" />
                                         </div>
                                       ) : (
                                         <div className="w-full max-w-lg aspect-[16/9] rounded-lg border border-dashed border-[#CBD5E1] flex items-center justify-center text-xs text-[#94A3B8]">
@@ -1272,7 +1280,7 @@ export default function PostPropertyPreviewPage() {
                     </div>
                   ) : (
                     <div className="relative w-full aspect-[16/9] rounded-xl overflow-hidden">
-                      <Image src={tourSrc || ""} alt="360 view" fill className="object-cover" />
+                      <Image src={tourSrc || ""} alt="360 view" fill unoptimized={isRemoteImageSrc(tourSrc)} className="object-cover" />
                     </div>
                   )}
                 </Card>

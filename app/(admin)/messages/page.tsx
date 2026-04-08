@@ -6,12 +6,13 @@ export const dynamic = "force-dynamic";
 export default async function MessagesPage({
   searchParams,
 }: {
-  searchParams: { page?: string; status?: string; search?: string };
+  searchParams: Promise<{ page?: string; status?: string; search?: string }>;
 }) {
-  const page = Number(searchParams.page) || 1;
+  const params = await searchParams;
+  const page = Number(params.page) || 1;
   const filters = {
-    status: searchParams.status || "all",
-    search: searchParams.search || "",
+    status: params.status || "all",
+    search: params.search || "",
   };
 
   const result = await getContactMessages(page, 10, filters);

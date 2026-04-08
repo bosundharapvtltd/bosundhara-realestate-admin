@@ -7,9 +7,10 @@ export const dynamic = "force-dynamic";
 export default async function PropertyDetailPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  const property = await getPropertyById(params.id);
+  const routeParams = await params;
+  const property = await getPropertyById(routeParams.id);
 
   if (!property) {
     notFound();

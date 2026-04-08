@@ -4,6 +4,10 @@ type LocationSuggestion = {
   label: string;
   latitude?: number;
   longitude?: number;
+  city?: string;
+  locality?: string;
+  state?: string;
+  country?: string;
 };
 
 type RateState = {
@@ -39,6 +43,14 @@ const COUNTRY_NAME_TO_CODE: Record<string, string> = {
 
 function normalizeQuery(value: string) {
   return value.trim().replace(/\s+/g, " ");
+}
+
+function normalizeOptionalText(value?: string) {
+  return value ? normalizeQuery(value) : "";
+}
+
+function toCompareKey(value: string) {
+  return normalizeQuery(value).toLowerCase();
 }
 
 /**
@@ -145,19 +157,189 @@ function buildQueryVariants(baseQuery: string) {
   return [baseQuery];
 }
 
+function tokenize(value: string) {
+  return toCompareKey(value)
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length > 1);
+}
+
+function getMapboxContextText(
+  context: Array<{ id?: string; text?: string }> | undefined,
+  prefixes: string[]
+) {
+  if (!Array.isArray(context)) return "";
+
+  for (const item of context) {
+    const id = (item.id || "").toLowerCase();
+    if (!id) continue;
+    if (prefixes.some((prefix) => id.startsWith(prefix))) {
+      return normalizeOptionalText(item.text);
+    }
+  }
+
+  return "";
+}
+
+function scoreSuggestion(
+  suggestion: LocationSuggestion,
+  queryInput: string,
+  stateInput: string,
+  countryInput: string
+) {
+  const labelKey = toCompareKey(suggestion.label);
+  if (!labelKey) return -1;
+
+  const queryKey = toCompareKey(queryInput);
+  const stateKey = toCompareKey(stateInput);
+  const countryKey = toCompareKey(countryInput);
+
+  let score = 0;
+
+  if (labelKey === queryKey) {
+    score += 160;
+  } else if (labelKey.startsWith(queryKey)) {
+    score += 120;
+  } else if (labelKey.includes(queryKey)) {
+    score += 80;
+  }
+
+  const queryTokens = tokenize(queryInput);
+  for (const token of queryTokens) {
+    if (labelKey.includes(token)) {
+      score += 14;
+    }
+  }
+
+  const cityKey = toCompareKey(suggestion.city || "");
+  const localityKey = toCompareKey(suggestion.locality || "");
+  const stateValueKey = toCompareKey(suggestion.state || "");
+  const countryValueKey = toCompareKey(suggestion.country || "");
+
+  if (stateKey) {
+    if (stateValueKey === stateKey) {
+      score += 28;
+    } else if (stateValueKey.includes(stateKey) || labelKey.includes(stateKey)) {
+      score += 16;
+    }
+  }
+
+  if (countryKey) {
+    if (countryValueKey === countryKey) {
+      score += 24;
+    } else if (countryValueKey.includes(countryKey) || labelKey.includes(countryKey)) {
+      score += 12;
+    }
+  }
+
+  if (cityKey && queryTokens.some((token) => cityKey.includes(token))) {
+    score += 10;
+  }
+
+  if (localityKey && queryTokens.some((token) => localityKey.includes(token))) {
+    score += 8;
+  }
+
+  if (suggestion.latitude !== undefined && suggestion.longitude !== undefined) {
+    score += 6;
+  }
+
+  if (cityKey) score += 4;
+  if (localityKey) score += 3;
+
+  // Prefer concise, human-readable suggestions when scores tie.
+  score -= Math.max(0, labelKey.length - 90) * 0.12;
+
+  return score;
+}
+
+function dedupeAndRankSuggestions(
+  suggestions: LocationSuggestion[],
+  queryInput: string,
+  stateInput: string,
+  countryInput: string
+) {
+  const bestByLabel = new Map<
+    string,
+    { suggestion: LocationSuggestion; score: number }
+  >();
+
+  for (const suggestion of suggestions) {
+    const normalizedLabel = normalizeOptionalText(suggestion.label);
+    if (!normalizedLabel) continue;
+
+    const normalizedSuggestion: LocationSuggestion = {
+      ...suggestion,
+      label: normalizedLabel,
+      city: normalizeOptionalText(suggestion.city),
+      locality: normalizeOptionalText(suggestion.locality),
+      state: normalizeOptionalText(suggestion.state),
+      country: normalizeOptionalText(suggestion.country),
+    };
+
+    const score = scoreSuggestion(
+      normalizedSuggestion,
+      queryInput,
+      stateInput,
+      countryInput
+    );
+
+    if (score < 0) continue;
+
+    const key = toCompareKey(normalizedSuggestion.label);
+    const existing = bestByLabel.get(key);
+    if (!existing || score > existing.score) {
+      bestByLabel.set(key, { suggestion: normalizedSuggestion, score });
+    }
+  }
+
+  return Array.from(bestByLabel.values())
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.suggestion.label.localeCompare(b.suggestion.label);
+    })
+    .slice(0, 6)
+    .map((entry) => entry.suggestion);
+}
+
 function mapboxSuggestions(data: unknown): LocationSuggestion[] {
   if (!data || typeof data !== "object" || !("features" in data)) {
     return [];
   }
 
-  const features = (data as { features?: Array<{ place_name?: string; center?: number[] }> }).features || [];
+  type MapboxFeature = {
+    place_name?: string;
+    center?: number[];
+    text?: string;
+    context?: Array<{ id?: string; text?: string }>;
+    properties?: { address?: string };
+  };
+
+  const features = (data as { features?: MapboxFeature[] }).features || [];
 
   return features
-    .map((feature) => ({
-      label: feature.place_name || "",
-      longitude: feature.center?.[0],
-      latitude: feature.center?.[1],
-    }))
+    .map((feature) => {
+      const city =
+        getMapboxContextText(feature.context, ["place.", "locality."]) ||
+        "";
+      const locality =
+        getMapboxContextText(feature.context, [
+          "neighborhood.",
+          "locality.",
+          "district.",
+        ]) || normalizeOptionalText(feature.text || feature.properties?.address);
+      const state = getMapboxContextText(feature.context, ["region."]) || "";
+      const country = getMapboxContextText(feature.context, ["country."]) || "";
+
+      return {
+        label: feature.place_name || "",
+        longitude: feature.center?.[0],
+        latitude: feature.center?.[1],
+        city,
+        locality,
+        state,
+        country,
+      };
+    })
     .filter((item) => item.label);
 }
 
@@ -166,13 +348,53 @@ function nominatimSuggestions(data: unknown): LocationSuggestion[] {
     return [];
   }
 
+  type NominatimRow = {
+    display_name?: string;
+    lat?: string;
+    lon?: string;
+    address?: {
+      country?: string;
+      state?: string;
+      city?: string;
+      town?: string;
+      village?: string;
+      municipality?: string;
+      suburb?: string;
+      neighbourhood?: string;
+      quarter?: string;
+      city_district?: string;
+      hamlet?: string;
+    };
+  };
+
   return data
     .map((item) => {
-      const row = item as { display_name?: string; lat?: string; lon?: string };
+      const row = item as NominatimRow;
+      const city =
+        normalizeOptionalText(
+          row.address?.city ||
+            row.address?.town ||
+            row.address?.village ||
+            row.address?.municipality
+        ) || "";
+
+      const locality =
+        normalizeOptionalText(
+          row.address?.suburb ||
+            row.address?.neighbourhood ||
+            row.address?.quarter ||
+            row.address?.city_district ||
+            row.address?.hamlet
+        ) || "";
+
       return {
         label: row.display_name || "",
         latitude: row.lat ? Number(row.lat) : undefined,
         longitude: row.lon ? Number(row.lon) : undefined,
+        city,
+        locality,
+        state: normalizeOptionalText(row.address?.state),
+        country: normalizeOptionalText(row.address?.country),
       };
     })
     .filter((item) => item.label);
@@ -235,7 +457,7 @@ export async function GET(request: NextRequest) {
         const mapboxResponse = await fetch(
           `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(variant)}.json?access_token=${encodeURIComponent(
             mapboxToken
-          )}&limit=6&autocomplete=true&language=en${countryCode ? `&country=${countryCode}` : ""}`,
+          )}&limit=8&autocomplete=true&language=en${countryCode ? `&country=${countryCode}` : ""}`,
           { 
             next: { revalidate: 600 },
             signal: AbortSignal.timeout(5000), // 5 second timeout
@@ -244,7 +466,12 @@ export async function GET(request: NextRequest) {
 
         if (mapboxResponse.ok) {
           const data = await mapboxResponse.json();
-          const suggestions = mapboxSuggestions(data);
+          const suggestions = dedupeAndRankSuggestions(
+            mapboxSuggestions(data),
+            query,
+            stateInput,
+            countryInput
+          );
           if (suggestions.length > 0) {
             setCachedSuggestions(cacheKey, suggestions, "mapbox", nowMs);
             return NextResponse.json({ suggestions, provider: "mapbox" });
@@ -267,7 +494,7 @@ export async function GET(request: NextRequest) {
 
     try {
       const nominatimResponse = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(variant)}&limit=6&addressdetails=1${countryCode ? `&countrycodes=${countryCode}` : ""}`,
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(variant)}&limit=10&addressdetails=1${countryCode ? `&countrycodes=${countryCode}` : ""}`,
         {
           headers: {
             "Accept-Language": "en",
@@ -280,7 +507,12 @@ export async function GET(request: NextRequest) {
 
       if (nominatimResponse.ok) {
         const data = await nominatimResponse.json();
-        const suggestions = nominatimSuggestions(data);
+        const suggestions = dedupeAndRankSuggestions(
+          nominatimSuggestions(data),
+          query,
+          stateInput,
+          countryInput
+        );
         if (suggestions.length > 0) {
           setCachedSuggestions(cacheKey, suggestions, "nominatim", nowMs);
           return NextResponse.json({ suggestions, provider: "nominatim" });

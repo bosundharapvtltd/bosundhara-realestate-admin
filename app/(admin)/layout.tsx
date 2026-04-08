@@ -2,12 +2,12 @@ import { isAdminAuthenticated } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import AdminShell from "@/components/AdminShell";
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  if (!isAdminAuthenticated()) {
+  if (!(await isAdminAuthenticated())) {
     redirect("/login");
   }
 

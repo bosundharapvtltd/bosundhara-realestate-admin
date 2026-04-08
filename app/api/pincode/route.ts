@@ -6,6 +6,7 @@ type ZippopotamResponse = {
   country?: string;
   places?: Array<{
     state?: string;
+    "place name"?: string;
   }>;
 };
 
@@ -17,18 +18,25 @@ type NominatimResponseItem = {
     county?: string;
     city?: string;
     town?: string;
+    village?: string;
+    municipality?: string;
+    suburb?: string;
+    neighbourhood?: string;
+    quarter?: string;
+    city_district?: string;
+    hamlet?: string;
   };
 };
 
 export async function GET(request: NextRequest) {
   if (request.signal.aborted) {
-    return NextResponse.json({ country: "", state: "" });
+    return NextResponse.json({ country: "", state: "", city: "", locality: "" });
   }
 
   const zip = (request.nextUrl.searchParams.get("zip") || "").trim();
 
   if (!zip || zip.length < 4) {
-    return NextResponse.json({ country: "", state: "" });
+    return NextResponse.json({ country: "", state: "", city: "", locality: "" });
   }
 
   const explicitCountry = (request.nextUrl.searchParams.get("country") || "").trim().toLowerCase();
@@ -38,7 +46,7 @@ export async function GET(request: NextRequest) {
 
   for (const countryCode of countries) {
     if (request.signal.aborted) {
-      return NextResponse.json({ country: "", state: "" });
+      return NextResponse.json({ country: "", state: "", city: "", locality: "" });
     }
 
     try {
@@ -55,6 +63,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         country: data.country || "",
         state: data.places?.[0]?.state || "",
+        city: data.places?.[0]?.["place name"] || "",
+        locality: "",
       });
     } catch (error) {
       // Log timeout for monitoring
@@ -68,7 +78,7 @@ export async function GET(request: NextRequest) {
   // Fallback: Nominatim has broader coverage for many countries and zip formats.
   for (const countryCode of countries) {
     if (request.signal.aborted) {
-      return NextResponse.json({ country: "", state: "" });
+      return NextResponse.json({ country: "", state: "", city: "", locality: "" });
     }
 
     try {
@@ -98,14 +108,27 @@ export async function GET(request: NextRequest) {
         first?.address?.city ||
         first?.address?.town ||
         "";
+      const city =
+        first?.address?.city ||
+        first?.address?.town ||
+        first?.address?.village ||
+        first?.address?.municipality ||
+        "";
+      const locality =
+        first?.address?.suburb ||
+        first?.address?.neighbourhood ||
+        first?.address?.quarter ||
+        first?.address?.city_district ||
+        first?.address?.hamlet ||
+        "";
 
-      if (country || state) {
-        return NextResponse.json({ country, state });
+      if (country || state || city || locality) {
+        return NextResponse.json({ country, state, city, locality });
       }
     } catch {
       // Try next country fallback.
     }
   }
 
-  return NextResponse.json({ country: "", state: "" });
+  return NextResponse.json({ country: "", state: "", city: "", locality: "" });
 }

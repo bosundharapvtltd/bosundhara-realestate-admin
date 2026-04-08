@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/auth";
@@ -13,7 +13,7 @@ export async function getContactMessages(
   limit: number = 10,
   filters?: { status?: string; search?: string }
 ) {
-  requireAdmin();
+  await requireAdmin();
 
   let query = supabaseAdmin
     .from("contact_messages")
@@ -55,7 +55,7 @@ export async function getContactMessages(
 export async function getMessageById(
   messageId: string
 ): Promise<ContactMessage | null> {
-  requireAdmin();
+  await requireAdmin();
 
   const { data, error } = await supabaseAdmin
     .from("contact_messages")
@@ -74,7 +74,7 @@ export async function updateMessageStatus(
   messageId: string,
   status: "new" | "read" | "replied"
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   const { error } = await supabaseAdmin
     .from("contact_messages")
@@ -96,7 +96,7 @@ export async function updateMessageStatus(
 export async function deleteMessage(
   messageId: string
 ): Promise<{ success: boolean; error?: string }> {
-  requireAdmin();
+  await requireAdmin();
 
   const { error } = await supabaseAdmin
     .from("contact_messages")
@@ -111,3 +111,4 @@ export async function deleteMessage(
   revalidatePath("/");
   return { success: true };
 }
+

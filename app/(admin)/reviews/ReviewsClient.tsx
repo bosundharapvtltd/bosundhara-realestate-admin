@@ -31,6 +31,9 @@ interface ReviewsClientProps {
   };
 }
 
+const isRemoteImageSrc = (src: string | null | undefined) =>
+  typeof src === "string" && /^https?:\/\//i.test(src);
+
 export default function ReviewsClient({
   reviews,
   total,
@@ -253,6 +256,7 @@ export default function ReviewsClient({
                             src={(review.property as any).thumbnail_image_url}
                             alt=""
                             fill
+                            unoptimized={isRemoteImageSrc((review.property as any)?.thumbnail_image_url)}
                             className="object-cover"
                             sizes="24px"
                           />

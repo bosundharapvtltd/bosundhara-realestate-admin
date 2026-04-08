@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -42,8 +42,18 @@ interface PropertiesClientProps {
   total: number;
   page: number;
   totalPages: number;
-  filters: { status: string; property_type: string; search: string; date: string };
+  filters: {
+    status: string;
+    property_type: string;
+    location: string;
+    search: string;
+    date: string;
+  };
+  locationOptions: string[];
 }
+
+const isRemoteImageSrc = (src: string | null | undefined) =>
+  typeof src === "string" && /^https?:\/\//i.test(src);
 
 export default function PropertiesClient({
   properties,
@@ -51,6 +61,7 @@ export default function PropertiesClient({
   page,
   totalPages,
   filters,
+  locationOptions,
 }: PropertiesClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -59,6 +70,21 @@ export default function PropertiesClient({
   const [actionMenu, setActionMenu] = useState<string | null>(null);
   const [rejectModal, setRejectModal] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+
+  const effectiveLocationOptions = useMemo(() => {
+    const options: string[] = [];
+    const seen = new Set<string>();
+
+    locationOptions.forEach((item) => {
+      const normalized = item.trim();
+      const key = normalized.toLowerCase();
+      if (!normalized || seen.has(key)) return;
+      seen.add(key);
+      options.push(normalized);
+    });
+
+    return options;
+  }, [locationOptions]);
 
   const updateFilters = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -193,6 +219,19 @@ export default function PropertiesClient({
             <option value="commercial">Commercial</option>
           </select>
 
+          <select
+            value={filters.location}
+            onChange={(e) => updateFilters("location", e.target.value)}
+            className="px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white min-w-[160px]"
+          >
+            <option value="all">All Locations</option>
+            {effectiveLocationOptions.map((locationOption) => (
+              <option key={locationOption} value={locationOption}>
+                {locationOption}
+              </option>
+            ))}
+          </select>
+
           <input
             type="date"
             value={filters.date || ""}
@@ -246,6 +285,7 @@ export default function PropertiesClient({
                                 src={prop.thumbnail_image_url}
                                 alt={prop.title}
                                 fill
+                                unoptimized={isRemoteImageSrc(prop.thumbnail_image_url)}
                                 className="object-cover"
                                 sizes="56px"
                               />
