@@ -14,6 +14,16 @@ export const metadata: Metadata = {
   title: "Admin Panel — Bosundhara Real Estate",
   description:
     "Bosundhara Real Estate Admin Dashboard – Manage properties, messages, and reviews.",
+  icons: {
+    icon: [
+      { url: "/favicon_io/favicon.ico", type: "image/x-icon" },
+      { url: "/favicon_io/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon_io/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    shortcut: [{ url: "/favicon_io/favicon.ico" }],
+    apple: [{ url: "/favicon_io/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  manifest: "/favicon_io/site.webmanifest",
 };
 
 export default function RootLayout({

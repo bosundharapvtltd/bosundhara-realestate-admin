@@ -69,11 +69,11 @@ export default function LoginForm() {
           {/* Logo + Heading */}
           <div className="mb-8 text-center flex flex-col items-center">
             <Image
-              src="/logo.png"
+              src="/bosundhara_logo_SVG.svg"
               alt="Bosundhara Logo"
-              width={58}
-              height={58}
-              className="mb-4 hover:scale-105 transition-transform"
+              width={220}
+              height={64}
+              className="mb-4 hover:scale-105 transition-transform h-14 object-contain"
               priority
             />
             <h2 className="text-[26px] font-extrabold text-gray-900 tracking-tight">

@@ -67,17 +67,25 @@ export default function Sidebar({
   const sidebarContent = (
     <>
       {/* Logo */}
-      <div className="flex items-center px-4 py-4 border-b border-white/10">
-        <div className="flex items-center gap-3">
+      <div className={`flex items-center border-b border-white/10 overflow-hidden transition-all duration-300 ${collapsed ? 'justify-center px-2 py-4' : 'px-4 py-4'}`}>
+        {collapsed ? (
           <Image
-            src="/logo.png"
+            src="/favicon_io/android-chrome-192x192.png"
             alt="Bosundhara"
             width={36}
             height={36}
-            className="flex-shrink-0"
+            className="flex-shrink-0 rounded-lg"
           />
-          {!collapsed && (
-            <div className="overflow-hidden">
+        ) : (
+          <div className="flex items-center gap-3 min-w-0">
+            <Image
+              src="/favicon_io/android-chrome-192x192.png"
+              alt="Bosundhara"
+              width={36}
+              height={36}
+              className="flex-shrink-0 rounded-lg"
+            />
+            <div className="min-w-0">
               <h1 className="text-white font-bold text-sm leading-tight truncate">
                 Bosundhara
               </h1>
@@ -85,8 +93,8 @@ export default function Sidebar({
                 Admin Panel
               </p>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Navigation */}
