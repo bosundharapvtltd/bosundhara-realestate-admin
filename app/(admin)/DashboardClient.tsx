@@ -252,7 +252,7 @@ function PlatformInsights() {
 
   return (
     <div className="admin-card">
-      <div className="px-5 py-4 border-b border-slate-100">
+      <div className="px-3 py-3 sm:px-5 sm:py-4 border-b border-slate-100">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-800">Page Insights</h2>
@@ -267,12 +267,12 @@ function PlatformInsights() {
         {/* Tabs + Date range row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4">
           {/* Period tabs */}
-          <div className="flex items-center bg-slate-100 rounded-lg p-0.5">
+          <div className="flex items-center bg-slate-100 rounded-lg p-0.5 w-full sm:w-auto">
             {tabs.map((t) => (
               <button
                 key={t.key}
                 onClick={() => handleTabChange(t.key)}
-                className={`px-4 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                className={`flex-1 sm:flex-none px-3 sm:px-4 py-1.5 rounded-md text-xs font-semibold transition-all text-center ${
                   tab === t.key
                     ? "bg-white text-slate-800 shadow-sm"
                     : "text-slate-500 hover:text-slate-700"
@@ -284,31 +284,31 @@ function PlatformInsights() {
           </div>
 
           {/* Date range */}
-          <div className="flex items-center gap-2">
-            <div className="relative">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-none">
               <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
               <input
                 type="date"
                 value={range.from}
                 onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
-                className="pl-8 pr-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
+                className="w-full pl-8 pr-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
               />
             </div>
             <span className="text-xs text-slate-400 font-medium">to</span>
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-none">
               <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
               <input
                 type="date"
                 value={range.to}
                 onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
-                className="pl-8 pr-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
+                className="w-full pl-8 pr-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400"
               />
             </div>
           </div>
         </div>
 
         {/* Metric pills */}
-        <div className="flex items-center gap-2 mt-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 mt-3 flex-wrap">
           {metrics.map((m) => (
             <button
               key={m.key}
@@ -327,7 +327,7 @@ function PlatformInsights() {
       </div>
 
       {/* Chart */}
-      <div className="p-5">
+      <div className="p-3 sm:p-5">
         {loading ? (
           <div className="flex items-center justify-center h-48">
             <div className="w-6 h-6 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
@@ -385,30 +385,30 @@ export default function DashboardClient({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-        <p className="text-sm text-slate-500 mt-1">Overview of your real estate platform</p>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Dashboard</h1>
+        <p className="text-xs sm:text-sm text-slate-500 mt-0.5 sm:mt-1">Overview of your real estate platform</p>
       </div>
 
       {/* ── Stats Grid ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {statCards.map((card, index) => (
           <div
             key={card.key}
-            className="admin-card p-5 animate-fade-slide-up"
+            className="admin-card p-3 sm:p-5 animate-fade-slide-up"
             style={{ animationDelay: `${index * 50}ms` }}
           >
-            <div className="flex items-center gap-4">
-              <div className={`w-11 h-11 rounded-xl ${card.iconBg} flex items-center justify-center flex-shrink-0`}>
-                <card.icon className={`w-5 h-5 ${card.iconColor}`} />
+            <div className="flex items-center gap-2.5 sm:gap-4">
+              <div className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl ${card.iconBg} flex items-center justify-center flex-shrink-0`}>
+                <card.icon className={`w-4 h-4 sm:w-5 sm:h-5 ${card.iconColor}`} />
               </div>
               <div>
-                <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider leading-tight">
+                <p className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider leading-tight">
                   {card.label}
                 </p>
-                <p className="text-2xl font-bold text-slate-900 mt-0.5">{stats[card.key]}</p>
+                <p className="text-lg sm:text-2xl font-bold text-slate-900 mt-0.5">{stats[card.key]}</p>
               </div>
             </div>
           </div>
@@ -416,10 +416,10 @@ export default function DashboardClient({
       </div>
 
       {/* ── Main Content: 2/3 + 1/3 ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
         {/* ── Left: Recent Properties (2/3) ── */}
         <div className="xl:col-span-2 admin-card">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+          <div className="flex items-center justify-between px-3 py-3 sm:px-5 sm:py-4 border-b border-slate-100">
             <h2 className="text-base font-semibold text-slate-800">Recent Properties</h2>
             <Link href="/properties" className="text-blue-600 text-xs font-medium hover:underline flex items-center gap-1">
               View All <ArrowRight className="w-3.5 h-3.5" />
@@ -438,89 +438,151 @@ export default function DashboardClient({
               </Link>
             </div>
           ) : (
-            <div className="overflow-x-auto w-full pb-2">
-              <table className="w-full text-left border-collapse min-w-[600px]">
-                <thead>
-                  <tr className="bg-[#1e2330] text-white">
-                    <th className="px-5 py-3 text-[13px] font-medium tracking-wide">Listing</th>
-                    <th className="px-5 py-3 text-[13px] font-medium tracking-wide w-32 border-l border-white/10">Status</th>
-                    <th className="px-5 py-3 text-[13px] font-medium tracking-wide w-36 border-l border-white/10">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
-                  {recentProperties.map((prop: any) => {
-                    const statusColor = getStatusColor(prop.published_status);
-                    return (
-                      <tr key={prop.id} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-5 py-4 align-top">
-                          <div className="flex items-start gap-4">
-                            <div className="relative w-28 h-20 rounded-md overflow-hidden bg-slate-100 flex-shrink-0 shadow-sm">
-                              {prop.thumbnail_image_url ? (
-                                <Image src={prop.thumbnail_image_url} alt={prop.title} fill unoptimized={isRemoteImageSrc(prop.thumbnail_image_url)} className="object-cover" sizes="112px" />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center">
-                                  <Building2 className="w-6 h-6 text-slate-300" />
-                                </div>
-                              )}
+            <>
+              {/* ── Mobile Card Layout (below md) ── */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {recentProperties.map((prop: any) => {
+                  const statusColor = getStatusColor(prop.published_status);
+                  return (
+                    <div key={prop.id} className="p-4">
+                      <div className="flex gap-3">
+                        <div className="relative w-20 h-16 rounded-lg overflow-hidden bg-slate-100 flex-shrink-0 shadow-sm">
+                          {prop.thumbnail_image_url ? (
+                            <Image src={prop.thumbnail_image_url} alt={prop.title} fill unoptimized={isRemoteImageSrc(prop.thumbnail_image_url)} className="object-cover" sizes="80px" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <Building2 className="w-5 h-5 text-slate-300" />
                             </div>
-                            <div className="flex-1 min-w-0 pt-0.5">
-                              <Link href={`/properties/${prop.id}`} className="text-sm font-semibold text-slate-800 hover:text-blue-600 transition-colors truncate block">
-                                {prop.title}
-                              </Link>
-                              <p className="text-[12px] text-slate-500 mt-1">Posting date: {formatDate(prop.created_at)}</p>
-                              <p className="text-[12px] text-slate-500 mt-0.5">Owner: <span className="font-medium text-slate-700">{prop.agent?.full_name || "Unknown"}</span></p>
-                              <p className="text-sm font-semibold text-blue-600 mt-1.5">{formatPrice(prop.price, prop.status_type)}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="pt-1">
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${statusColor.bg} ${statusColor.text}`}>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <Link href={`/properties/${prop.id}`} className="text-sm font-semibold text-slate-800 hover:text-blue-600 transition-colors line-clamp-1">
+                            {prop.title}
+                          </Link>
+                          <p className="text-[11px] text-slate-500 mt-0.5">{formatDate(prop.created_at)}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <p className="text-sm font-bold text-blue-600">{formatPrice(prop.price, prop.status_type)}</p>
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusColor.bg} ${statusColor.text}`}>
                               {capitalize(prop.published_status)}
                             </span>
                           </div>
-                        </td>
-                        <td className="px-5 py-4 align-top">
-                          <div className="flex flex-col gap-2.5 pt-0.5">
-                            <button onClick={() => handleAction('view', prop.id)} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-blue-600 transition-colors">
-                               <Eye className="w-3.5 h-3.5" /> View
-                            </button>
-                            {prop.published_status !== "approved" && (
-                              <button onClick={() => handleAction('approve', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-emerald-600 transition-colors disabled:opacity-50">
-                                 <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-3 flex-wrap">
+                        <button onClick={() => handleAction('view', prop.id)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+                          <Eye className="w-3.5 h-3.5" /> View
+                        </button>
+                        {prop.published_status !== "approved" && (
+                          <button onClick={() => handleAction('approve', prop.id)} disabled={isPending} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors disabled:opacity-50">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                          </button>
+                        )}
+                        {prop.published_status !== "rejected" && (
+                          <button onClick={() => handleAction('reject', prop.id)} disabled={isPending} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50">
+                            <XCircle className="w-3.5 h-3.5" /> Reject
+                          </button>
+                        )}
+                        {prop.published_status !== "sold" && (
+                          <button onClick={() => handleAction('sold', prop.id)} disabled={isPending} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-violet-50 text-violet-600 hover:bg-violet-100 transition-colors disabled:opacity-50">
+                            <Ban className="w-3.5 h-3.5" /> Sold
+                          </button>
+                        )}
+                        {prop.published_status === "sold" && (
+                          <button onClick={() => handleAction('unsold', prop.id)} disabled={isPending} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors disabled:opacity-50">
+                            <RotateCcw className="w-3.5 h-3.5" /> Unsold
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* ── Desktop Table Layout (md and above) ── */}
+              <div className="hidden md:block overflow-x-auto w-full pb-2">
+                <table className="w-full text-left border-collapse min-w-[600px]">
+                  <thead>
+                    <tr className="bg-[#1e2330] text-white">
+                      <th className="px-5 py-3 text-[13px] font-medium tracking-wide">Listing</th>
+                      <th className="px-5 py-3 text-[13px] font-medium tracking-wide w-32 border-l border-white/10">Status</th>
+                      <th className="px-5 py-3 text-[13px] font-medium tracking-wide w-36 border-l border-white/10">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {recentProperties.map((prop: any) => {
+                      const statusColor = getStatusColor(prop.published_status);
+                      return (
+                        <tr key={prop.id} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="px-5 py-4 align-top">
+                            <div className="flex items-start gap-4">
+                              <div className="relative w-28 h-20 rounded-md overflow-hidden bg-slate-100 flex-shrink-0 shadow-sm">
+                                {prop.thumbnail_image_url ? (
+                                  <Image src={prop.thumbnail_image_url} alt={prop.title} fill unoptimized={isRemoteImageSrc(prop.thumbnail_image_url)} className="object-cover" sizes="112px" />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center">
+                                    <Building2 className="w-6 h-6 text-slate-300" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0 pt-0.5">
+                                <Link href={`/properties/${prop.id}`} className="text-sm font-semibold text-slate-800 hover:text-blue-600 transition-colors truncate block">
+                                  {prop.title}
+                                </Link>
+                                <p className="text-[12px] text-slate-500 mt-1">Posting date: {formatDate(prop.created_at)}</p>
+                                <p className="text-[12px] text-slate-500 mt-0.5">Owner: <span className="font-medium text-slate-700">{prop.agent?.full_name || "Unknown"}</span></p>
+                                <p className="text-sm font-semibold text-blue-600 mt-1.5">{formatPrice(prop.price, prop.status_type)}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 align-top">
+                            <div className="pt-1">
+                              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase ${statusColor.bg} ${statusColor.text}`}>
+                                {capitalize(prop.published_status)}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 align-top">
+                            <div className="flex flex-col gap-2.5 pt-0.5">
+                              <button onClick={() => handleAction('view', prop.id)} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-blue-600 transition-colors">
+                                 <Eye className="w-3.5 h-3.5" /> View
                               </button>
-                            )}
-                            {prop.published_status !== "rejected" && (
-                              <button onClick={() => handleAction('reject', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-red-600 transition-colors disabled:opacity-50">
-                                 <XCircle className="w-3.5 h-3.5" /> Reject
-                              </button>
-                            )}
-                            {prop.published_status !== "sold" && (
-                              <button onClick={() => handleAction('sold', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-violet-600 transition-colors disabled:opacity-50">
-                                 <Ban className="w-3.5 h-3.5" /> Sold
-                              </button>
-                            )}
-                            {prop.published_status === "sold" && (
-                              <button onClick={() => handleAction('unsold', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-blue-600 transition-colors disabled:opacity-50">
-                                 <RotateCcw className="w-3.5 h-3.5" /> Unsold
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                              {prop.published_status !== "approved" && (
+                                <button onClick={() => handleAction('approve', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-emerald-600 transition-colors disabled:opacity-50">
+                                   <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                                </button>
+                              )}
+                              {prop.published_status !== "rejected" && (
+                                <button onClick={() => handleAction('reject', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-red-600 transition-colors disabled:opacity-50">
+                                   <XCircle className="w-3.5 h-3.5" /> Reject
+                                </button>
+                              )}
+                              {prop.published_status !== "sold" && (
+                                <button onClick={() => handleAction('sold', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-violet-600 transition-colors disabled:opacity-50">
+                                   <Ban className="w-3.5 h-3.5" /> Sold
+                                </button>
+                              )}
+                              {prop.published_status === "sold" && (
+                                <button onClick={() => handleAction('unsold', prop.id)} disabled={isPending} className="flex items-center gap-2 text-xs font-medium text-slate-500 hover:text-blue-600 transition-colors disabled:opacity-50">
+                                   <RotateCcw className="w-3.5 h-3.5" /> Unsold
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
 
         {/* ── Right Column (1/3) ── */}
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {/* Messages */}
           <div className="admin-card">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+            <div className="flex items-center justify-between px-3 py-3 sm:px-5 sm:py-4 border-b border-slate-100">
               <h2 className="text-base font-semibold text-slate-800">Messages</h2>
               <Link href="/messages" className="text-blue-600 text-xs font-medium hover:underline flex items-center gap-1">
                 View All <ArrowRight className="w-3.5 h-3.5" />
@@ -539,13 +601,13 @@ export default function DashboardClient({
                 {recentMessages.slice(0, 5).map((msg: any) => {
                   const statusColor = getStatusColor(msg.status);
                   return (
-                    <div key={msg.id} className="flex items-start gap-3 px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
-                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 mt-0.5">
+                    <div key={msg.id} className="flex items-start gap-2.5 sm:gap-3 px-3 py-3 sm:px-5 sm:py-3.5 hover:bg-slate-50/50 transition-colors">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white text-[10px] sm:text-[11px] font-bold flex-shrink-0 mt-0.5">
                         {msg.name?.charAt(0)?.toUpperCase() || "?"}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-semibold text-slate-800 truncate">{msg.name}</p>
+                          <p className="text-[13px] sm:text-sm font-semibold text-slate-800 truncate">{msg.name}</p>
                           <span className="text-[10px] text-slate-400 flex-shrink-0">{timeAgo(msg.created_at)}</span>
                         </div>
                         <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{msg.message || msg.subject}</p>
@@ -562,7 +624,7 @@ export default function DashboardClient({
 
           {/* Recent Reviews */}
           <div className="admin-card">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+            <div className="flex items-center justify-between px-3 py-3 sm:px-5 sm:py-4 border-b border-slate-100">
               <h2 className="text-base font-semibold text-slate-800">Recent Reviews</h2>
               <Link href="/reviews" className="text-blue-600 text-xs font-medium hover:underline flex items-center gap-1">
                 View All <ArrowRight className="w-3.5 h-3.5" />
@@ -579,13 +641,13 @@ export default function DashboardClient({
             ) : (
               <div className="divide-y divide-slate-100">
                 {recentReviews.slice(0, 5).map((review: any) => (
-                  <div key={review.id} className="flex items-start gap-3 px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 mt-0.5">
+                  <div key={review.id} className="flex items-start gap-2.5 sm:gap-3 px-3 py-3 sm:px-5 sm:py-3.5 hover:bg-slate-50/50 transition-colors">
+                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 flex items-center justify-center text-white text-[10px] sm:text-[11px] font-bold flex-shrink-0 mt-0.5">
                       {review.reviewer?.full_name?.charAt(0)?.toUpperCase() || "?"}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-slate-800 truncate">{review.reviewer?.full_name || "Anonymous"}</p>
+                        <p className="text-[13px] sm:text-sm font-semibold text-slate-800 truncate">{review.reviewer?.full_name || "Anonymous"}</p>
                         <span className="text-[10px] text-slate-400 flex-shrink-0">{timeAgo(review.created_at)}</span>
                       </div>
                       <div className="flex items-center gap-0.5 mt-0.5">

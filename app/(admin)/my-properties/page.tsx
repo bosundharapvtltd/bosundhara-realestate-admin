@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import toast from "react-hot-toast";
+import { MyPropertiesPageSkeleton } from "@/components/admin/AdminLoading";
 import {
   getAdminOwnedProperties,
   deleteProperty,
@@ -258,12 +259,7 @@ export default function MyPropertiesPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex h-[60vh] flex-col items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-blue-600 rounded-full animate-spin"></div>
-        <p className="mt-4 text-sm font-medium text-slate-500">Loading your properties...</p>
-      </div>
-    );
+    return <MyPropertiesPageSkeleton />;
   }
 
   return (
