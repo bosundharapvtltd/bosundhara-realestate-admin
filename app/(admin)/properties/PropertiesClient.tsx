@@ -178,7 +178,7 @@ export default function PropertiesClient({
 
       {/* Filters Bar */}
       <div className="admin-card p-4">
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col gap-3 xl:flex-row">
           {/* Search */}
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -196,7 +196,7 @@ export default function PropertiesClient({
           <select
             value={filters.status}
             onChange={(e) => updateFilters("status", e.target.value)}
-            className="px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white min-w-[140px]"
+            className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white sm:w-auto xl:min-w-[140px]"
           >
             <option value="all">All Status</option>
             <option value="pending">Pending</option>
@@ -208,7 +208,7 @@ export default function PropertiesClient({
           <select
             value={filters.property_type}
             onChange={(e) => updateFilters("type", e.target.value)}
-            className="px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white min-w-[140px]"
+            className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white sm:w-auto xl:min-w-[140px]"
           >
             <option value="all">All Types</option>
             <option value="apartment">Apartment</option>
@@ -222,7 +222,7 @@ export default function PropertiesClient({
           <select
             value={filters.location}
             onChange={(e) => updateFilters("location", e.target.value)}
-            className="px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white min-w-[160px]"
+            className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white sm:w-auto xl:min-w-[160px]"
           >
             <option value="all">All Locations</option>
             {effectiveLocationOptions.map((locationOption) => (
@@ -236,7 +236,7 @@ export default function PropertiesClient({
             type="date"
             value={filters.date || ""}
             onChange={(e) => updateFilters("date", e.target.value)}
-            className="px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white text-slate-600 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none cursor-pointer"
+            className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-white text-slate-600 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none cursor-pointer sm:w-auto"
             title="Filter by date"
           />
         </div>
@@ -244,7 +244,156 @@ export default function PropertiesClient({
 
       {/* Properties Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200" style={{ minHeight: properties.length > 0 && properties.length < 4 ? "350px" : "auto" }}>
-        <div className="w-full pb-4">
+        {properties.length === 0 && (
+          <div className="px-4 py-12 text-center text-slate-400 md:hidden">
+            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
+            <p className="text-sm font-medium">No properties found</p>
+            <p className="text-xs mt-1">Try adjusting your filters</p>
+          </div>
+        )}
+
+        {properties.length > 0 && (
+          <div className="divide-y divide-slate-100 md:hidden">
+            {properties.map((prop) => {
+              const statusColor = getStatusColor(prop.published_status);
+
+              return (
+                <div key={prop.id} className="p-4 sm:p-5">
+                  <div className="flex items-start gap-3">
+                    <div className="relative w-24 h-20 rounded-xl overflow-hidden bg-slate-100 flex-shrink-0">
+                      {prop.thumbnail_image_url ? (
+                        <Image
+                          src={prop.thumbnail_image_url}
+                          alt={prop.title}
+                          fill
+                          unoptimized={isRemoteImageSrc(prop.thumbnail_image_url)}
+                          className="object-cover"
+                          sizes="96px"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Building2 className="w-5 h-5 text-slate-300" />
+                        </div>
+                      )}
+                      {prop.is_featured && (
+                        <div className="absolute top-1.5 right-1.5 rounded-full bg-white/90 p-1 shadow-sm">
+                          <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/properties/${prop.id}`}
+                          className="text-sm font-semibold text-slate-900 line-clamp-2 hover:text-blue-600 transition-colors"
+                        >
+                          {prop.title}
+                        </Link>
+                        <span className={`badge ${statusColor.bg} ${statusColor.text}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusColor.dot}`} />
+                          {capitalize(prop.published_status)}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 flex items-start gap-1.5 text-xs text-slate-500">
+                        <MapPin className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                        <span className="break-words">{prop.location}</span>
+                      </div>
+
+                      <p className="mt-2 text-base font-bold text-slate-900">
+                        {formatPrice(prop.price, prop.status_type)}
+                      </p>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        <span className="badge bg-slate-100 text-slate-600">
+                          {capitalize(prop.property_type)}
+                        </span>
+                        <span>{prop.bedrooms}BR / {prop.bathrooms}BA</span>
+                        <span>{prop.square_footage} sqft</span>
+                        <span>{formatDate(prop.created_at)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Link
+                      href={`/properties/${prop.id}`}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> View
+                    </Link>
+                    <a
+                      href={getPublicVisitUrl(prop.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> Visit
+                    </a>
+                    {prop.published_status !== "approved" && (
+                      <button
+                        onClick={() => handleAction("approve", prop.id)}
+                        disabled={isPending}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                      </button>
+                    )}
+                    {prop.published_status !== "rejected" && (
+                      <button
+                        onClick={() => setRejectModal(prop.id)}
+                        disabled={isPending}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> Reject
+                      </button>
+                    )}
+                    {prop.published_status !== "sold" ? (
+                      <button
+                        onClick={() => handleAction("sold", prop.id)}
+                        disabled={isPending}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 transition-colors hover:bg-orange-100 disabled:opacity-50"
+                      >
+                        <Tag className="w-3.5 h-3.5" /> Sold Out
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleAction("unsold", prop.id)}
+                        disabled={isPending}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100 disabled:opacity-50"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> Unsold
+                      </button>
+                    )}
+                    <button
+                      onClick={() =>
+                        handleAction(
+                          prop.is_featured ? "unfeature" : "feature",
+                          prop.id
+                        )
+                      }
+                      disabled={isPending}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-yellow-50 px-3 py-2 text-xs font-semibold text-yellow-700 transition-colors hover:bg-yellow-100 disabled:opacity-50"
+                    >
+                      <Star className="w-3.5 h-3.5" />
+                      {prop.is_featured ? "Unfeature" : "Feature"}
+                    </button>
+                    <button
+                      onClick={() => handleAction("delete", prop.id)}
+                      disabled={isPending}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="hidden md:block w-full pb-4">
           <table className="w-full admin-table">
             <thead>
               <tr>
@@ -456,12 +605,12 @@ export default function PropertiesClient({
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100">
-            <p className="text-xs text-slate-400">
+          <div className="flex flex-col gap-3 px-4 py-3 border-t border-slate-100 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <p className="text-xs text-slate-400 text-center sm:text-left">
               Showing {(page - 1) * 10 + 1}-{Math.min(page * 10, total)} of{" "}
               {total}
             </p>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1 sm:justify-end">
               <button
                 onClick={() => {
                   const params = new URLSearchParams(searchParams.toString());
@@ -521,7 +670,7 @@ export default function PropertiesClient({
       {/* Reject Modal */}
       {rejectModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl animate-scaleIn">
+          <div className="bg-white rounded-2xl w-full max-w-md p-5 sm:p-6 shadow-2xl animate-scaleIn">
             <h3 className="text-lg font-semibold text-slate-900">
               Reject Property
             </h3>
@@ -534,13 +683,13 @@ export default function PropertiesClient({
               placeholder="Enter reason for rejection..."
               className="w-full mt-4 border border-slate-200 rounded-xl p-3 text-sm resize-none h-28 focus:border-blue-500"
             />
-            <div className="flex items-center justify-end gap-2 mt-4">
+            <div className="flex flex-col-reverse gap-2 mt-4 sm:flex-row sm:justify-end">
               <button
                 onClick={() => {
                   setRejectModal(null);
                   setRejectReason("");
                 }}
-                className="btn-secondary"
+                className="btn-secondary w-full sm:w-auto"
               >
                 Cancel
               </button>
@@ -555,7 +704,7 @@ export default function PropertiesClient({
                   setRejectReason("");
                 }}
                 disabled={isPending}
-                className="btn-danger"
+                className="btn-danger w-full sm:w-auto"
               >
                 Reject Property
               </button>

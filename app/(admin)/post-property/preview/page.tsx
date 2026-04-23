@@ -297,13 +297,13 @@ const Icons = {
 /* ─── UI COMPONENTS ─── */
 
 const Card = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
-  <section className={`bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-sm ${className}`}>
+  <section className={`rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-6 ${className}`}>
     {children}
   </section>
 );
 
 const CardTitle = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="text-[#111827] text-xl font-bold mb-5 flex items-center">{children}</h3>
+  <h3 className="mb-4 flex items-center text-lg font-bold text-[#111827] sm:mb-5 sm:text-xl">{children}</h3>
 );
 
 /* ─── MAIN PREVIEW PAGE ─── */
@@ -532,6 +532,69 @@ export default function PostPropertyPreviewPage() {
 
     return `${before ? `${before} ` : ""}${formatted}${after ? ` ${after}` : ""}`.trim();
   }, [content?.price, content?.beforePriceLabel, content?.afterPriceLabel]);
+
+  const renderAgentContactCard = (className = "") => {
+    if (!showAgentContactCard) return null;
+
+    return (
+      <Card className={className}>
+        <CardTitle>Agent Contact Details</CardTitle>
+        {content?.agentType === "other" ? (
+          <div className="space-y-3">
+            {otherAgentName && (
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">Name</p>
+                <p className="mt-1 text-sm font-semibold text-[#111827]">{otherAgentName}</p>
+              </div>
+            )}
+            {otherAgentEmail && (
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">Email</p>
+                <p className="mt-1 break-all text-sm font-semibold text-[#111827]">{otherAgentEmail}</p>
+              </div>
+            )}
+            {otherAgentPhone1 && (
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">Phone Number 1</p>
+                <p className="mt-1 text-sm font-semibold text-[#111827]">{otherAgentPhone1}</p>
+              </div>
+            )}
+            {otherAgentPhone2 && (
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">Phone Number 2</p>
+                <p className="mt-1 text-sm font-semibold text-[#111827]">{otherAgentPhone2}</p>
+              </div>
+            )}
+          </div>
+        ) : isLoadingCurrentUserContact ? (
+          <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+            <p className="text-sm leading-relaxed text-[#4B5563]">Loading your current profile details...</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {currentAgentName && (
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">Name</p>
+                <p className="mt-1 text-sm font-semibold text-[#111827]">{currentAgentName}</p>
+              </div>
+            )}
+            {currentAgentEmail && (
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">Email</p>
+                <p className="mt-1 break-all text-sm font-semibold text-[#111827]">{currentAgentEmail}</p>
+              </div>
+            )}
+            {currentAgentPhone && (
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">Phone Number</p>
+                <p className="mt-1 text-sm font-semibold text-[#111827]">{currentAgentPhone}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+    );
+  };
 
   // Hero images = gallery only (no thumbnail)
   const heroImages = useMemo(() => {
@@ -794,10 +857,10 @@ export default function PostPropertyPreviewPage() {
   const mapQuery = encodeURIComponent(content?.location || content?.locationCity || content?.address || "India");
 
   return (
-    <div className="bg-[#F8FAFC] pb-24 pt-16 font-sans min-h-screen">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24 pt-14 font-sans sm:pt-16">
 
       {/* ─── TOP IMAGE SLIDER ─── */}
-      <div className="relative w-full h-[50vh] sm:h-[65vh] bg-black group overflow-hidden">
+      <div className="group relative h-[42vh] w-full overflow-hidden bg-black sm:h-[50vh] lg:h-[65vh]">
         {heroImages.length > 0 ? (
           <>
             <AnimatePresence mode="wait">
@@ -824,19 +887,19 @@ export default function PostPropertyPreviewPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/10" />
 
             {/* Back to edit button on hero */}
-            <div className="absolute top-6 left-6 z-20">
+            <div className="absolute left-4 top-4 z-20 sm:left-6 sm:top-6">
               <Link
                 href="/post-property"
                 title="Edit draft"
                 aria-label="Edit draft"
-                className="inline-flex items-center gap-1.5 bg-white/95 text-[#111827] border border-[#E5E7EB] font-medium text-xs px-3 py-2 rounded-full transition-colors hover:bg-white shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white/95 px-3 py-2 text-xs font-medium text-[#111827] shadow-sm transition-colors hover:bg-white"
               >
                 <Icons.Edit /> Edit Draft
               </Link>
             </div>
 
             {/* Image counter badge */}
-            <div className="absolute bottom-6 right-6 z-20 bg-black/50 backdrop-blur-sm text-white text-xs font-semibold px-3 py-1.5 rounded-full">
+            <div className="absolute bottom-4 right-4 z-20 rounded-full bg-black/50 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm sm:bottom-6 sm:right-6 sm:px-3 sm:py-1.5">
               {currentSlide + 1} / {heroImages.length}
             </div>
 
@@ -845,13 +908,13 @@ export default function PostPropertyPreviewPage() {
               <>
                 <button
                   onClick={prevSlide}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-black/40 hover:bg-black/70 text-white rounded-full flex items-center justify-center backdrop-blur-sm transition-all shadow-lg hidden sm:flex"
+                  className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white shadow-lg backdrop-blur-sm transition-all hover:bg-black/70 sm:left-4 sm:h-12 sm:w-12"
                 >
                   <Icons.ChevronLeft />
                 </button>
                 <button
                   onClick={nextSlide}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-black/40 hover:bg-black/70 text-white rounded-full flex items-center justify-center backdrop-blur-sm transition-all shadow-lg hidden sm:flex"
+                  className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white shadow-lg backdrop-blur-sm transition-all hover:bg-black/70 sm:right-4 sm:h-12 sm:w-12"
                 >
                   <Icons.ChevronRight />
                 </button>
@@ -871,22 +934,29 @@ export default function PostPropertyPreviewPage() {
 
       {/* ─── SLIDER DOTS ─── */}
       {heroImages.length > 1 && (
-        <div className="w-full flex items-center justify-center gap-2 py-6">
+        <div className="flex w-full items-center justify-center gap-1.5 py-4 sm:gap-2 sm:py-6">
           {heroImages.map((_, idx) => (
-            <div
+            <button
+              type="button"
               key={idx}
               onClick={() => setCurrentSlide(idx)}
-              className={`cursor-pointer transition-all duration-300 rounded-full ${currentSlide === idx
-                  ? "w-2 h-2 bg-[#1A56DB] ring-4 ring-[#1A56DB]/20"
-                  : "w-2 h-2 bg-[#D1D5DB] hover:bg-[#9CA3AF]"
+              className="flex h-6 w-6 items-center justify-center"
+              aria-label={`Go to image ${idx + 1}`}
+            >
+              <span
+                className={`block cursor-pointer rounded-full transition-all duration-300 ${
+                  currentSlide === idx
+                    ? "h-2.5 w-2.5 bg-[#1A56DB] ring-4 ring-[#1A56DB]/20"
+                    : "h-2 w-2 bg-[#D1D5DB] hover:bg-[#9CA3AF]"
                 }`}
-            />
+              />
+            </button>
           ))}
         </div>
       )}
 
       {/* ─── MAIN CONTENT ─── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 relative z-10 flex flex-col gap-6">
+      <div className="relative z-0 mx-auto mt-4 flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:px-8">
 
         {!content ? (
           <div className="flex-1 w-full rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center">
@@ -901,13 +971,13 @@ export default function PostPropertyPreviewPage() {
           </div>
         ) : (
           <>
-            <div className="w-full flex flex-col lg:flex-row gap-6 items-start">
+            <div className="flex w-full flex-col items-start gap-6 lg:flex-row">
               {/* LEFT COLUMN (Content) */}
-              <div className="flex-1 w-full flex flex-col gap-6">
+              <div className="flex w-full flex-1 flex-col gap-6">
 
               {/* TITLE CARD */}
               <Card>
-                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-5 md:gap-8 mb-6">
+                <div className="mb-6 grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8">
                   <div>
                     {/* Badges */}
                     <div className="flex flex-wrap items-center gap-2 mb-3 text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">
@@ -940,7 +1010,7 @@ export default function PostPropertyPreviewPage() {
                     </div>
                   </div>
 
-                  <div className="w-full md:w-auto md:min-w-[280px] md:text-right">
+                  <div className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 md:w-auto md:min-w-[280px] md:rounded-none md:border-0 md:bg-transparent md:p-0 md:text-right">
                     <p className="text-[11px] uppercase tracking-wide font-semibold text-[#6B7280] mb-1">Listing Price</p>
                     <p className="text-3xl sm:text-4xl font-extrabold text-[#111827] leading-tight break-words">{displayPrice}</p>
                     {content.unitPrice && (
@@ -950,25 +1020,24 @@ export default function PostPropertyPreviewPage() {
                 </div>
 
                 <div className="border-t border-[#E5E7EB] pt-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-0">
-                    {[
-                      { icon: <Icons.Bed />, label: "Bedrooms", value: safeCount(content.bedrooms) },
-                      { icon: <Icons.Bath />, label: "Bathrooms", value: safeCount(content.bathrooms) },
-                      { icon: <Icons.Sqft />, label: "Square Feet", value: safeCount(content.square_footage) },
-                    ].map((item, idx) => (
-                      <div
-                        key={item.label}
-                        className={`flex items-center gap-3 py-2 sm:px-4 ${idx !== 0 ? "sm:border-l sm:border-[#E5E7EB]" : ""}`}
-                      >
-                        <div className="text-[#6B7280] shrink-0">
-                          {item.icon}
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="grid flex-1 grid-cols-3 gap-2 sm:gap-0">
+                      {[
+                        { icon: <Icons.Bed />, label: "Bedrooms", value: safeCount(content.bedrooms) },
+                        { icon: <Icons.Bath />, label: "Bathrooms", value: safeCount(content.bathrooms) },
+                        { icon: <Icons.Sqft />, label: "Square Feet", value: safeCount(content.square_footage) },
+                      ].map((item, idx) => (
+                        <div key={item.label} className={`min-w-0 ${idx !== 0 ? "sm:border-l sm:border-[#E5E7EB]" : ""}`}>
+                          <div className="flex h-full flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3 sm:flex-row sm:items-center sm:gap-3 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-4 sm:py-2">
+                            <div className="shrink-0 text-[#6B7280]">{item.icon}</div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#9CA3AF]">{item.label}</p>
+                              <p className="text-base font-bold leading-tight text-[#111827] sm:text-lg">{item.value}</p>
+                            </div>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-[11px] uppercase tracking-wide font-semibold text-[#9CA3AF]">{item.label}</p>
-                          <p className="text-lg font-bold text-[#111827] leading-tight">{item.value}</p>
-                        </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </div>
               </Card>
@@ -984,7 +1053,7 @@ export default function PostPropertyPreviewPage() {
               {/* OVERVIEW / FEATURES SNAPSHOT */}
               <Card>
                 <CardTitle>Overview</CardTitle>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
                   {[
                     { icon: <Icons.Home />, label: "ID:", value: prettyValue(content.propertyId, "Not set") },
                     { icon: <Icons.Grid />, label: "Type:", value: toTitle(content.property_type) },
@@ -995,13 +1064,15 @@ export default function PostPropertyPreviewPage() {
                     { icon: <Icons.Wrench />, label: "Year Built:", value: prettyValue(content.yearBuilt) },
                     { icon: <Icons.Sqft />, label: "Size:", value: `${prettyValue(content.square_footage, "0")} SqFt` },
                   ].map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-3">
-                      <div className="w-10 h-10 flex-shrink-0 bg-[#F8FAFC] rounded-lg border border-[#E5E7EB] flex items-center justify-center text-[#6B7280]">
-                        {item.icon}
-                      </div>
-                      <div>
-                        <p className="text-xs text-[#6B7280]">{item.label}</p>
-                        <p className="text-sm font-bold text-[#111827]">{item.value}</p>
+                    <div key={idx} className="h-full rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3 sm:p-4 md:rounded-none md:border-0 md:bg-transparent md:p-0">
+                      <div className="flex h-full flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+                        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#6B7280] md:bg-[#F8FAFC]">
+                          {item.icon}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[11px] text-[#6B7280]">{item.label}</p>
+                          <p className="break-words text-sm font-bold text-[#111827]">{item.value}</p>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1043,7 +1114,7 @@ export default function PostPropertyPreviewPage() {
               {/* PROPERTY DETAILS LIST */}
               <Card>
                 <CardTitle>Property Details</CardTitle>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 border-t border-[#E5E7EB] pt-5">
+                <div className="grid grid-cols-2 gap-3 border-t border-[#E5E7EB] pt-5 md:grid-cols-4">
                   {[
                     { icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>, label: "ID", value: prettyValue(content.propertyId, "N/A"), color: "#EFF6FF", iconColor: "#1A56DB" },
                     { icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7v10m21-10v10M3 14h18M5 14v4M19 14v4M2 7h20M5 7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2" /></svg>, label: "Beds", value: `${prettyValue(content.bedrooms, "0")} Rooms`, color: "#FFF7ED", iconColor: "#EA580C" },
@@ -1076,9 +1147,9 @@ export default function PostPropertyPreviewPage() {
               {(content.amenities || []).length > 0 && (
                 <Card>
                   <CardTitle>Amenities And Features</CardTitle>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-3 gap-x-4">
+                  <div className="flex flex-wrap gap-2.5 md:grid md:grid-cols-3 md:gap-x-4 md:gap-y-3">
                     {(content.amenities || []).map((amenity, idx) => (
-                      <div key={idx} className="flex items-center gap-2 text-sm text-[#4B5563] hover:text-[#111827] transition-colors">
+                      <div key={idx} className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-3.5 py-2 text-sm text-[#4B5563] transition-colors hover:text-[#111827] md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0">
                         <div className="w-1.5 h-1.5 bg-[#CBD5E1] rounded-full shrink-0" />
                         {amenity}
                       </div>
@@ -1098,10 +1169,10 @@ export default function PostPropertyPreviewPage() {
                         href={attachment.fileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group flex items-center justify-between rounded-xl border border-[#E5E7EB] px-4 py-3 bg-white hover:bg-[#F8FAFC] transition-colors"
+                        className="group flex flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 transition-colors hover:bg-[#F8FAFC] sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#111827] truncate">{attachment.fileName}</p>
+                          <p className="break-all text-sm font-semibold text-[#111827] sm:truncate">{attachment.fileName}</p>
                           <p className="text-xs text-[#6B7280] mt-0.5">{readableAttachmentType(attachment.mimeType, attachment.fileName)}</p>
                         </div>
                         <span className="text-xs font-semibold text-[#1A56DB] group-hover:text-[#1546b3]">Open</span>
@@ -1115,29 +1186,29 @@ export default function PostPropertyPreviewPage() {
               {/* MAP LOCATION */}
               <Card>
                 <CardTitle>Map Location</CardTitle>
-                <div className="w-full h-[300px] bg-gray-100 rounded-xl overflow-hidden relative mb-4">
+                <div className="relative mb-4 h-[280px] w-full overflow-hidden rounded-xl bg-gray-100 sm:h-[300px]">
                   <iframe
                     src={`https://maps.google.com/maps?q=${mapQuery}&t=&z=12&ie=UTF8&iwloc=&output=embed`}
                     width="100%" height="100%" style={{ border: 0 }} loading="lazy"
                     className="absolute inset-0"
                   ></iframe>
                 </div>
-                <div className="flex flex-wrap items-center justify-between text-sm gap-4">
-                  <div className="flex flex-col gap-1 w-[45%] lg:w-[auto]">
+                <div className="grid grid-cols-2 gap-3 text-sm md:flex md:flex-wrap md:items-center md:justify-between md:gap-4">
+                  <div className="col-span-2 flex min-w-0 flex-col gap-1 rounded-xl border border-[#EEF2F7] bg-[#F8FAFC] px-4 py-3 md:w-[45%] md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 lg:w-[auto]">
                     <span className="text-[#6B7280]">Address</span>
-                    <span className="text-[#111827] font-semibold">{prettyValue(content.address)}</span>
+                    <span className="break-words font-semibold text-[#111827]">{prettyValue(content.address)}</span>
                   </div>
-                  <div className="flex flex-col gap-1 w-[45%] lg:w-[auto]">
+                  <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-[#EEF2F7] bg-[#F8FAFC] px-4 py-3 md:w-[45%] md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 lg:w-[auto]">
                     <span className="text-[#6B7280]">Postal code</span>
-                    <span className="text-[#111827] font-semibold">{prettyValue(content.zipCode)}</span>
+                    <span className="break-words font-semibold text-[#111827]">{prettyValue(content.zipCode)}</span>
                   </div>
-                  <div className="flex flex-col gap-1 w-[45%] lg:w-[auto]">
+                  <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-[#EEF2F7] bg-[#F8FAFC] px-4 py-3 md:w-[45%] md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 lg:w-[auto]">
                     <span className="text-[#6B7280]">State/county</span>
-                    <span className="text-[#111827] font-semibold">{prettyValue(content.state)}</span>
+                    <span className="break-words font-semibold text-[#111827]">{prettyValue(content.state)}</span>
                   </div>
-                  <div className="flex flex-col gap-1 w-[45%] lg:w-[auto]">
+                  <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-[#EEF2F7] bg-[#F8FAFC] px-4 py-3 md:w-[45%] md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-0 lg:w-[auto]">
                     <span className="text-[#6B7280]">Country</span>
-                    <span className="text-[#111827] font-semibold">{prettyValue(content.country)}</span>
+                    <span className="break-words font-semibold text-[#111827]">{prettyValue(content.country)}</span>
                   </div>
                 </div>
               </Card>
@@ -1150,11 +1221,11 @@ export default function PostPropertyPreviewPage() {
                 </p>
 
                 {nearbyPlaces.hasAny ? (
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-y-3 gap-x-6">
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-y-3 md:gap-x-6">
                     {nearbyPlaces.entries.map((item) => (
-                      <div key={item.name} className="flex items-center justify-between text-sm py-1 border-b border-dashed border-[#E5E7EB]">
-                        <span className="text-[#6B7280]">{item.name}:</span>
-                        <span className="font-bold text-[#111827]">{item.dist || "-"}</span>
+                      <div key={item.name} className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 text-sm md:flex md:items-center md:justify-between md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-1 md:border-b md:border-dashed md:border-[#E5E7EB]">
+                        <span className="block text-[#6B7280]">{item.name}:</span>
+                        <span className="mt-1 block font-bold text-[#111827] md:mt-0">{item.dist || "-"}</span>
                       </div>
                     ))}
                   </div>
@@ -1167,29 +1238,50 @@ export default function PostPropertyPreviewPage() {
 
               {/* FLOOR PLANS */}
               {content.floorPlanEnabled !== false && floors.length > 0 && (
-                <Card>
+                <Card className="order-[11] lg:order-none">
                   <CardTitle>Floor Plans</CardTitle>
                   <div className="flex flex-col gap-3">
                     {floors.map((floor, idx) => {
                       const isOpen = openFloorPlan === idx;
+                      const floorStats = [
+                        { label: "Price", value: prettyValue(floor.floorPrice) },
+                        ...(floor.floorPricePostfix?.trim()
+                          ? [{ label: "Price Unit", value: prettyValue(floor.floorPricePostfix) }]
+                          : []),
+                        { label: "Size", value: prettyValue(floor.floorSize) },
+                        ...(floor.floorSizePostfix?.trim()
+                          ? [{ label: "Size Unit", value: prettyValue(floor.floorSizePostfix) }]
+                          : []),
+                      ];
+
                       return (
-                        <div key={idx} className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl overflow-hidden">
+                        <div key={idx} className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] lg:rounded-2xl">
                           <button
                             type="button"
                             onClick={() => setOpenFloorPlan(isOpen ? null : idx)}
-                            className="w-full flex items-center justify-between px-5 py-4 focus:outline-none"
+                            className="flex w-full flex-col gap-3 px-4 py-4 text-left focus:outline-none lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6 lg:px-6 lg:py-5"
                           >
-                            <div className="flex items-center gap-2">
-                              <motion.span animate={{ rotate: isOpen ? 180 : 0 }} className="text-[#6B7280]">
+                            <div className="flex items-center gap-3">
+                              <motion.span
+                                animate={{ rotate: isOpen ? 180 : 0 }}
+                                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#6B7280] lg:h-10 lg:w-10"
+                              >
                                 <Icons.ChevronDown />
                               </motion.span>
-                              <span className="font-bold text-[#111827] text-sm">
-                                {prettyValue(floor.floorName, `Floor ${idx + 1}`)}
-                              </span>
+                              <div className="min-w-0">
+                                <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">Floor Plan</span>
+                                <span className="mt-1 block truncate text-sm font-bold text-[#111827] lg:text-base">
+                                  {prettyValue(floor.floorName, `Floor ${idx + 1}`)}
+                                </span>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-4 text-xs font-semibold text-[#6B7280]">
-                              <span className="flex items-center gap-1"><Icons.Bed /> {safeCount(floor.floorBedrooms)} Bedroom</span>
-                              <span className="flex items-center gap-1"><Icons.Bath /> {safeCount(floor.floorBathrooms)} Bathroom</span>
+                            <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#6B7280] lg:flex lg:items-center lg:justify-end lg:gap-3">
+                              <span className="flex items-center justify-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 lg:px-3.5 lg:py-1.5">
+                                <Icons.Bed /> {safeCount(floor.floorBedrooms)} Bedroom
+                              </span>
+                              <span className="flex items-center justify-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 lg:px-3.5 lg:py-1.5">
+                                <Icons.Bath /> {safeCount(floor.floorBathrooms)} Bathroom
+                              </span>
                             </div>
                           </button>
                           <AnimatePresence>
@@ -1200,58 +1292,41 @@ export default function PostPropertyPreviewPage() {
                                 exit={{ height: 0 }}
                                 className="overflow-hidden bg-white"
                               >
-                                <div className="p-6 border-t border-[#E5E7EB]">
-                                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                                    <div>
-                                      {floorSources[idx] ? (
-                                        <div className="w-full max-w-lg aspect-[16/9] rounded-lg border border-[#E5E7EB] overflow-hidden bg-[#F8FAFC]">
-                                          <Image src={floorSources[idx]} alt={`Floor ${idx + 1}`} width={600} height={400} unoptimized={isRemoteImageSrc(floorSources[idx])} className="w-full h-full object-cover" />
+                                <div className="grid grid-cols-1 items-start gap-5 border-t border-[#E5E7EB] p-4 sm:gap-6 sm:p-6 lg:grid-cols-[minmax(0,1.08fr)_minmax(300px,0.92fr)] lg:gap-8">
+                                  <div>
+                                    {floorSources[idx] ? (
+                                      <div className="w-full max-w-lg overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] lg:max-w-none lg:rounded-2xl">
+                                        <div className="aspect-[16/9]">
+                                          <Image src={floorSources[idx]} alt={`Floor ${idx + 1}`} width={600} height={400} unoptimized={isRemoteImageSrc(floorSources[idx])} className="h-full w-full object-cover" />
                                         </div>
-                                      ) : (
-                                        <div className="w-full max-w-lg aspect-[16/9] rounded-lg border border-dashed border-[#CBD5E1] flex items-center justify-center text-xs text-[#94A3B8]">
-                                          No floor image
-                                        </div>
-                                      )}
-                                    </div>
-
-                                    <div className="space-y-3">
-                                      <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-3">
-                                        <span className="text-[#6B7280] text-sm font-medium">Price</span>
-                                        <span className="text-[#111827] text-lg sm:text-xl font-semibold leading-tight">
-                                          {prettyValue(floor.floorPrice)}
-                                        </span>
                                       </div>
-                                      {!!floor.floorPricePostfix?.trim() && (
-                                        <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-3">
-                                          <span className="text-[#6B7280] text-sm font-medium">Price Unit</span>
-                                          <span className="text-[#111827] text-sm font-medium leading-tight">
-                                            {prettyValue(floor.floorPricePostfix)}
-                                          </span>
-                                        </div>
-                                      )}
-
-                                      <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-3">
-                                        <span className="text-[#6B7280] text-sm font-medium">Size</span>
-                                        <span className="text-[#111827] text-lg sm:text-xl font-semibold leading-tight">
-                                          {prettyValue(floor.floorSize)}
-                                        </span>
+                                    ) : (
+                                      <div className="flex aspect-[16/9] w-full max-w-lg items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] text-xs text-[#94A3B8] lg:max-w-none lg:rounded-2xl">
+                                        No floor image
                                       </div>
-                                      {!!floor.floorSizePostfix?.trim() && (
-                                        <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-3">
-                                          <span className="text-[#6B7280] text-sm font-medium">Size Unit</span>
-                                          <span className="text-[#111827] text-sm font-medium leading-tight">
-                                            {prettyValue(floor.floorSizePostfix)}
-                                          </span>
-                                        </div>
-                                      )}
+                                    )}
+                                  </div>
 
-                                      {floor.floorDescription?.trim() && (
-                                        <div className="rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] px-3 py-2">
-                                          <p className="text-[#6B7280] text-xs mb-1">Description</p>
-                                          <p className="text-[#475569] text-sm leading-relaxed whitespace-pre-wrap">{floor.floorDescription}</p>
+                                  <div className="space-y-3 lg:space-y-4">
+                                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 lg:gap-0 lg:divide-y lg:divide-[#E5E7EB]">
+                                      {floorStats.map((stat) => (
+                                        <div
+                                          key={stat.label}
+                                          className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 lg:flex lg:items-center lg:justify-between lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-4"
+                                        >
+                                          <p className="text-[10px] font-medium uppercase tracking-wide text-[#9CA3AF]">{stat.label}</p>
+                                          <p className="mt-1 break-words text-sm font-bold leading-snug text-[#111827] sm:text-base lg:mt-0 lg:text-right lg:text-base">
+                                            {stat.value}
+                                          </p>
                                         </div>
-                                      )}
+                                      ))}
                                     </div>
+                                    {floor.floorDescription?.trim() && (
+                                      <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 lg:rounded-2xl lg:bg-white lg:px-5 lg:py-4">
+                                        <p className="text-[#6B7280] text-xs mb-1">Description</p>
+                                        <p className="text-[#475569] text-sm leading-relaxed whitespace-pre-wrap">{floor.floorDescription}</p>
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
                               </motion.div>
@@ -1264,9 +1339,11 @@ export default function PostPropertyPreviewPage() {
                 </Card>
               )}
 
+              {renderAgentContactCard("order-[12] lg:hidden")}
+
               {/* EXPLORE PROPERTY / VIRTUAL TOUR */}
               {((content.tourType === "embedded" && iframeSrc) || (content.tourType === "image" && tourSrc)) && (
-                <Card>
+                <Card className="order-[10] lg:order-none">
                   <CardTitle>Explore Property</CardTitle>
                   {content.tourType === "embedded" && iframeSrc ? (
                     <div className="relative w-full aspect-[16/9] rounded-xl overflow-hidden">
@@ -1289,81 +1366,21 @@ export default function PostPropertyPreviewPage() {
               </div>
 
               {/* ─── RIGHT SIDEBAR ─── */}
-              <div className="w-full lg:w-[320px] xl:w-[380px] shrink-0 flex flex-col gap-6 sticky top-24">
+              <div className="hidden w-full shrink-0 flex-col gap-6 lg:sticky lg:top-24 lg:flex lg:w-[320px] xl:w-[380px]">
 
               <Link
                 href="/post-property"
                 title="Edit draft"
                 aria-label="Edit draft"
-                className="inline-flex self-start items-center gap-1.5 bg-white text-[#111827] border border-[#E5E7EB] font-medium text-xs px-3.5 py-2 rounded-full transition-colors hover:bg-[#F9FAFB] shadow-sm"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-medium text-[#111827] shadow-sm transition-colors hover:bg-[#F9FAFB] sm:w-auto sm:self-start"
               >
                 <Icons.Edit /> Edit Draft
               </Link>
 
-              {/* Agent Contact Details */}
-              {showAgentContactCard && (
-                <Card>
-                  <CardTitle>Agent Contact Details</CardTitle>
-                  {content.agentType === "other" ? (
-                    <div className="space-y-3">
-                      {otherAgentName && (
-                        <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-                          <p className="text-[11px] uppercase tracking-wide text-[#9CA3AF] font-semibold">Name</p>
-                          <p className="text-sm font-semibold text-[#111827] mt-1">{otherAgentName}</p>
-                        </div>
-                      )}
-                      {otherAgentEmail && (
-                        <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-                          <p className="text-[11px] uppercase tracking-wide text-[#9CA3AF] font-semibold">Email</p>
-                          <p className="text-sm font-semibold text-[#111827] mt-1 break-all">{otherAgentEmail}</p>
-                        </div>
-                      )}
-                      {otherAgentPhone1 && (
-                        <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-                          <p className="text-[11px] uppercase tracking-wide text-[#9CA3AF] font-semibold">Phone Number 1</p>
-                          <p className="text-sm font-semibold text-[#111827] mt-1">{otherAgentPhone1}</p>
-                        </div>
-                      )}
-                      {otherAgentPhone2 && (
-                        <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-                          <p className="text-[11px] uppercase tracking-wide text-[#9CA3AF] font-semibold">Phone Number 2</p>
-                          <p className="text-sm font-semibold text-[#111827] mt-1">{otherAgentPhone2}</p>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    isLoadingCurrentUserContact ? (
-                      <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-                        <p className="text-sm text-[#4B5563] leading-relaxed">Loading your current profile details...</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {currentAgentName && (
-                          <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-                            <p className="text-[11px] uppercase tracking-wide text-[#9CA3AF] font-semibold">Name</p>
-                            <p className="text-sm font-semibold text-[#111827] mt-1">{currentAgentName}</p>
-                          </div>
-                        )}
-                        {currentAgentEmail && (
-                          <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-                            <p className="text-[11px] uppercase tracking-wide text-[#9CA3AF] font-semibold">Email</p>
-                            <p className="text-sm font-semibold text-[#111827] mt-1 break-all">{currentAgentEmail}</p>
-                          </div>
-                        )}
-                        {currentAgentPhone && (
-                          <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-                            <p className="text-[11px] uppercase tracking-wide text-[#9CA3AF] font-semibold">Phone Number</p>
-                            <p className="text-sm font-semibold text-[#111827] mt-1">{currentAgentPhone}</p>
-                          </div>
-                        )}
-                      </div>
-                    )
-                  )}
-                </Card>
-              )}
+              {renderAgentContactCard()}
 
               {/* Why Choose Us */}
-              <Card>
+              <Card className="hidden lg:block">
                 <CardTitle>Why Choose Us?</CardTitle>
                 <div className="flex flex-col gap-4">
                   {[
@@ -1384,7 +1401,7 @@ export default function PostPropertyPreviewPage() {
             </div>
 
             <div className="w-full pt-2">
-              <div className="max-w-[460px] mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-3 sm:p-4">
+              <div className="mx-auto max-w-full rounded-2xl border border-[#E5E7EB] bg-white p-3 sm:max-w-[460px] sm:p-4">
                 <button
                   type="button"
                   onClick={() => void handleListNow()}

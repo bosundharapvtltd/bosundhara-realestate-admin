@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { toast } from 'react-hot-toast';
@@ -68,6 +69,7 @@ const THUMBNAIL_RATIO = 4 / 3;
 const THUMBNAIL_RATIO_LABEL = "4:3";
 const THUMBNAIL_RECOMMENDED_SIZE = "1200x900";
 const FLOOR_IMAGE_RECOMMENDED_SIZE = "1280x720";
+const PREVIEW_REDIRECT_DELAY_MS = 200;
 const REFRESH_CLEAR_FLAG_KEY = "postPropertyPendingRefreshClear";
 const EDIT_PROPERTY_CACHE_PREFIX = "editPropertyCache:";
 const EDIT_PROPERTY_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -349,8 +351,8 @@ const emptyFloor = (): FloorPlanData => ({
 /* ─── UI COMPONENTS (same original style) ─── */
 
 const SectionCard = ({ title, children }: { title: React.ReactNode; children: React.ReactNode }) => (
-  <div className="bg-white rounded-2xl shadow-sm border border-[#F3F4F6] p-6 sm:p-8">
-    <h2 className="text-[17px] font-bold text-[#111827] mb-6 tracking-tight">{title}</h2>
+  <div className="rounded-2xl border border-[#F3F4F6] bg-white p-4 shadow-sm sm:p-6 lg:p-8">
+    <h2 className="mb-5 text-[16px] font-bold tracking-tight text-[#111827] sm:mb-6 sm:text-[17px]">{title}</h2>
     {children}
   </div>
 );
@@ -379,27 +381,186 @@ const Input = ({ placeholder, type = "text", value, name, onChange, disabled, ma
 
 const Select = ({ placeholder, name, value, onChange, children }: {
   placeholder?: string; name?: string; value?: string;
-  onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  onChange?: (value: string) => void;
   children?: React.ReactNode;
-  icon?: React.ReactNode;
-}) => (
-  <div className="relative">
-    <select
-      name={name}
-      value={value}
-      onChange={onChange}
-      className="w-full border border-[#E5E7EB] rounded-full px-5 py-3 text-sm text-[#4B5563] appearance-none outline-none focus:border-[#1A56DB] focus:ring-1 focus:ring-[#1A56DB] transition-all bg-white cursor-pointer select-none"
-    >
-      {placeholder && <option value="">{placeholder}</option>}
-      {children}
-    </select>
-    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#9CA3AF]">
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-        <path d="M3 4.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </div>
-  </div>
-);
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+
+  const options = useMemo(() => {
+    const extractedOptions: Array<{
+      value: string;
+      label: React.ReactNode;
+      disabled?: boolean;
+    }> = [];
+
+    if (placeholder) {
+      extractedOptions.push({ value: "", label: placeholder });
+    }
+
+    React.Children.forEach(children, (child) => {
+      if (!React.isValidElement(child)) return;
+
+      const props = child.props as {
+        value?: string | number;
+        children?: React.ReactNode;
+        disabled?: boolean;
+      };
+
+      extractedOptions.push({
+        value: String(props.value ?? ""),
+        label: props.children,
+        disabled: props.disabled,
+      });
+    });
+
+    return extractedOptions;
+  }, [children, placeholder]);
+
+  const selectedOption =
+    options.find((option) => option.value === (value ?? "")) || options[0];
+
+  const updateMenuPosition = useCallback(() => {
+    if (!buttonRef.current || typeof window === "undefined") return;
+
+    const rect = buttonRef.current.getBoundingClientRect();
+    const viewportPadding = 16;
+    const width = Math.min(
+      Math.max(rect.width, 180),
+      window.innerWidth - viewportPadding * 2
+    );
+    const left = Math.min(
+      Math.max(rect.left, viewportPadding),
+      window.innerWidth - width - viewportPadding
+    );
+    const estimatedMenuHeight = options.length * 45 + 8;
+    const hasRoomBelow =
+      rect.bottom + 8 + estimatedMenuHeight <=
+      window.innerHeight - viewportPadding;
+    const top = hasRoomBelow
+      ? rect.bottom + 8
+      : Math.max(viewportPadding, rect.top - estimatedMenuHeight - 8);
+
+    setMenuPosition({
+      top,
+      left,
+      width,
+    });
+  }, [options.length]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    updateMenuPosition();
+
+    const handleViewportChange = () => updateMenuPosition();
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("scroll", handleViewportChange, true);
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("scroll", handleViewportChange, true);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen, updateMenuPosition]);
+
+  return (
+    <>
+      <div className="relative">
+        <input type="hidden" name={name} value={value ?? ""} />
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={() => {
+            if (isOpen) {
+              setIsOpen(false);
+              return;
+            }
+
+            updateMenuPosition();
+            setIsOpen(true);
+          }}
+          className="flex w-full items-center justify-between gap-3 rounded-full border border-[#E5E7EB] bg-white px-5 py-3 text-left text-sm text-[#4B5563] outline-none transition-all hover:border-[#D1D5DB] focus:border-[#1A56DB] focus:ring-1 focus:ring-[#1A56DB]"
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+        >
+          <span className="min-w-0 truncate">{selectedOption?.label}</span>
+          <span className="pointer-events-none shrink-0 text-[#9CA3AF]">
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              fill="none"
+              className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+            >
+              <path d="M3 4.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      {isOpen &&
+        menuPosition &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-30"
+              onClick={() => setIsOpen(false)}
+            />
+            <div
+              className="fixed z-40 max-h-[280px] overflow-y-auto rounded-2xl border border-[#E5E7EB] bg-white py-1 shadow-[0_12px_40px_rgba(15,23,42,0.16)]"
+              style={{
+                top: menuPosition.top,
+                left: menuPosition.left,
+                width: menuPosition.width,
+              }}
+              role="listbox"
+            >
+              {options.map((option, index) => {
+                const isActive = option.value === (value ?? "");
+
+                return (
+                  <button
+                    key={`${name || "select"}-${option.value}-${index}`}
+                    type="button"
+                    disabled={option.disabled}
+                    onClick={() => {
+                      if (option.disabled) return;
+                      setIsOpen(false);
+                      onChange?.(option.value);
+                    }}
+                    className={`flex w-full items-center px-4 py-3 text-left text-sm transition-colors ${
+                      isActive
+                        ? "bg-[#EFF6FF] font-semibold text-[#1A56DB]"
+                        : "text-[#4B5563] hover:bg-[#F8FAFC]"
+                    } ${option.disabled ? "cursor-not-allowed opacity-50" : ""}`}
+                    role="option"
+                    aria-selected={isActive}
+                  >
+                    <span className="min-w-0 truncate">{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>,
+          document.body
+        )}
+    </>
+  );
+};
 
 const Textarea = ({ placeholder, rows = 4, value, name, onChange, maxLength }: {
   placeholder?: string; rows?: number; value?: string; name?: string;
@@ -2123,7 +2284,7 @@ export default function UploadPropertyPage() {
     }
 
     setIsPreparingPreview(true);
-    setPreviewStatusText("Saving draft...");
+    setPreviewStatusText("Saving Draft...");
 
     const draft = {
       form,
@@ -2135,6 +2296,8 @@ export default function UploadPropertyPage() {
       })),
     };
 
+    let openingPreview = false;
+
     try {
       await savePropertyDraftMedia({
         thumbnailFile: thumbnailImage,
@@ -2145,14 +2308,20 @@ export default function UploadPropertyPage() {
       });
       localStorage.setItem("propertyDraft", JSON.stringify(draft));
       setPreviewStatusText("Opening Preview...");
-      toast.success("Draft saved");
+      toast.success("Draft saved. Opening preview...");
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, PREVIEW_REDIRECT_DELAY_MS);
+      });
+      openingPreview = true;
       isLeavingConfirmed.current = true;
       router.push("/post-property/preview");
     } catch {
       toast.error("Could not save preview media. Please try again.");
     } finally {
-      setIsPreparingPreview(false);
-      setPreviewStatusText("");
+      if (!openingPreview) {
+        setIsPreparingPreview(false);
+        setPreviewStatusText("");
+      }
     }
   };
 
@@ -2372,13 +2541,13 @@ export default function UploadPropertyPage() {
       <div className="bg-[#F8FAFC] pb-24 font-sans min-h-screen pt-16 sm:pt-20">
 
       {/* FORM CONTAINER */}
-      <div className="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 mt-8 flex flex-col gap-6 sm:gap-8">
+      <div className="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 mt-6 flex flex-col gap-6 sm:mt-8 sm:gap-8">
         
         {/* Upload Media */}
         <SectionCard title="Upload Media">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <Label>Thumbnail Image*</Label>
                 <span className="text-[11px] text-[#6B7280]">{THUMBNAIL_RECOMMENDED_SIZE} recommended • {THUMBNAIL_RATIO_LABEL}</span>
               </div>
@@ -2438,7 +2607,7 @@ export default function UploadPropertyPage() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <Label>Gallery Images*</Label>
                 <span className="text-[11px] text-[#6B7280]">{totalGalleryCount}/{MAX_GALLERY_IMAGES}</span>
               </div>
@@ -2453,7 +2622,7 @@ export default function UploadPropertyPage() {
               />
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border border-dashed border-[#CBD5E1] rounded-2xl flex flex-col items-center justify-center py-8 bg-white hover:bg-[#F8FAFC] transition-colors cursor-pointer mb-4 min-h-[220px]"
+                className="mb-4 flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-white py-6 transition-colors hover:bg-[#F8FAFC] sm:py-8"
               >
                 <button type="button" className="bg-[#1A56DB] text-white font-bold py-2.5 px-6 rounded-full flex items-center gap-2 mb-2 hover:bg-[#1546b3] text-[12px] shadow-sm">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>
@@ -2467,13 +2636,13 @@ export default function UploadPropertyPage() {
           </div>
 
           {allGalleryPreviewUrls.length > 0 && (
-            <div className="flex gap-4 flex-wrap mt-2">
+            <div className="mt-2 flex flex-wrap gap-4">
               {allGalleryPreviewUrls.map((url, i) => {
                 const isExistingGalleryItem = i < existingGalleryUrls.length;
                 const selectedIndex = i - existingGalleryUrls.length;
 
                 return (
-                <div key={i} className="w-[160px] sm:w-[200px] aspect-[16/9] bg-[#E5E7EB] rounded-xl relative overflow-hidden group border border-[#CBD5E1]">
+                <div key={i} className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#E5E7EB] group sm:w-[200px]">
                   <Image src={url} alt={`Gallery ${i + 1}`} fill unoptimized={isRemoteImageSrc(url)} className="object-cover" />
                   {!isExistingGalleryItem && (
                     <button
@@ -2521,7 +2690,7 @@ export default function UploadPropertyPage() {
         <SectionCard title="Information">
           <div className="flex flex-col gap-6">
             <div>
-              <div className="flex justify-between items-center mb-2">
+              <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <Label>Title*</Label>
                 <CharacterCounter current={form.title.length} max={MAX_TITLE_CHARS} />
               </div>
@@ -2529,7 +2698,7 @@ export default function UploadPropertyPage() {
               <InlineError message={liveValidationErrors.title} />
             </div>
             <div>
-              <div className="flex justify-between items-center mb-2">
+              <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <Label>Description*</Label>
                 <CharacterCounter current={form.description.length} max={MAX_DESC_CHARS} />
               </div>
@@ -2573,13 +2742,13 @@ export default function UploadPropertyPage() {
                 <Input placeholder="Auto-detected from pin code" value={form.state} name="state" disabled={true} />
               </div>
               <div className="md:col-span-2 relative">
-                <div className="flex items-center justify-between gap-3 mb-2">
+                <div className="mb-2 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <Label>Location*</Label>
                   <button
                     type="button"
                     onClick={handleUseCurrentLocation}
                     disabled={isDetectingLocation}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1A56DB] hover:text-[#1546b3] disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1A56DB] hover:text-[#1546b3] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isDetectingLocation ? (
                       <>
@@ -2656,7 +2825,7 @@ export default function UploadPropertyPage() {
                 </div>
               </div>
             </div>
-            <div className="w-full h-[300px] sm:h-[400px] bg-gray-100 rounded-2xl overflow-hidden mt-2 relative border border-[#E5E7EB]">
+            <div className="relative mt-2 h-[240px] w-full overflow-hidden rounded-2xl border border-[#E5E7EB] bg-gray-100 sm:h-[400px]">
               <iframe
                 src={`https://maps.google.com/maps?q=${encodeURIComponent(mapLocationQuery)}&t=&z=11&ie=UTF8&iwloc=&output=embed`}
                 width="100%" height="100%" style={{ border: 0 }} loading="lazy"
@@ -2724,7 +2893,7 @@ export default function UploadPropertyPage() {
             </div>
             <div>
               <Label>Unit Price*</Label>
-              <Select name="unitPrice" value={form.unitPrice} onChange={(e) => set("unitPrice", e.target.value)}>
+              <Select name="unitPrice" value={form.unitPrice} onChange={(nextValue) => set("unitPrice", nextValue)}>
                 <option value="total">Total Price</option>
                 <option value="per_sqft">Per Sq.Ft</option>
                 <option value="per_month">Per Month</option>
@@ -2732,13 +2901,13 @@ export default function UploadPropertyPage() {
             </div>
             <div>
               <Label>Before Price Label</Label>
-              <Select placeholder="Select prefix label" name="beforePriceLabel" value={form.beforePriceLabel} onChange={(e) => set("beforePriceLabel", e.target.value)}>
+              <Select placeholder="Select prefix label" name="beforePriceLabel" value={form.beforePriceLabel} onChange={(nextValue) => set("beforePriceLabel", nextValue)}>
                 {BEFORE_PRICE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
             </div>
             <div>
               <Label>After Price Label</Label>
-              <Select placeholder="Select suffix label" name="afterPriceLabel" value={form.afterPriceLabel} onChange={(e) => set("afterPriceLabel", e.target.value)}>
+              <Select placeholder="Select suffix label" name="afterPriceLabel" value={form.afterPriceLabel} onChange={(nextValue) => set("afterPriceLabel", nextValue)}>
                 {AFTER_PRICE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
             </div>
@@ -2750,19 +2919,19 @@ export default function UploadPropertyPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 sm:gap-6">
             <div>
               <Label>Property Type*</Label>
-              <Select name="property_type" value={form.property_type} onChange={(e) => set("property_type", e.target.value)}>
+              <Select name="property_type" value={form.property_type} onChange={(nextValue) => set("property_type", nextValue)}>
                 {PROPERTY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </Select>
             </div>
             <div>
               <Label>Property Status*</Label>
-              <Select name="status_type" value={form.status_type} onChange={(e) => set("status_type", e.target.value)}>
+              <Select name="status_type" value={form.status_type} onChange={(nextValue) => set("status_type", nextValue)}>
                 {STATUS_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </Select>
             </div>
             <div>
               <Label>Property Label*</Label>
-              <Select placeholder="Choose" name="propertyLabel" value={form.propertyLabel} onChange={(e) => set("propertyLabel", e.target.value)}>
+              <Select placeholder="Choose" name="propertyLabel" value={form.propertyLabel} onChange={(nextValue) => set("propertyLabel", nextValue)}>
                 <option value="hot">Hot</option>
                 <option value="new">New</option>
                 <option value="featured">Featured</option>
@@ -2819,11 +2988,11 @@ export default function UploadPropertyPage() {
 
         {/* Amenities */}
         <SectionCard title={<>Amenities<span className="text-red-500 font-bold ml-1">*</span></>}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 md:grid-cols-3">
             {/* Home safety */}
             <div className="flex flex-col gap-4">
               <h4 className="font-bold text-[13px] text-[#111827]">Home safety</h4>
-              <div className="grid grid-cols-2 gap-y-4 gap-x-2">
+              <div className="grid grid-cols-1 gap-x-2 gap-y-4 sm:grid-cols-2">
                 {["Smoke alarm", "Carbon monoxide alarm", "Self check-in with lockbox", "Security cameras"].map((a) => (
                   <Checkbox key={a} label={a} checked={form.amenities.includes(a)} onChange={(c) => handleAmenity(a, c)} />
                 ))}
@@ -2832,7 +3001,7 @@ export default function UploadPropertyPage() {
             {/* Bedroom */}
             <div className="flex flex-col gap-4">
               <h4 className="font-bold text-[13px] text-[#111827]">Bedroom</h4>
-              <div className="grid grid-cols-2 gap-y-4 gap-x-2">
+              <div className="grid grid-cols-1 gap-x-2 gap-y-4 sm:grid-cols-2">
                 {["Hangers", "Bed linens", "Extra pillows & blankets", "TV with standard cable"].map((a) => (
                   <Checkbox key={a} label={a} checked={form.amenities.includes(a)} onChange={(c) => handleAmenity(a, c)} />
                 ))}
@@ -2841,7 +3010,7 @@ export default function UploadPropertyPage() {
             {/* Kitchen */}
             <div className="flex flex-col gap-4">
               <h4 className="font-bold text-[13px] text-[#111827]">Kitchen</h4>
-              <div className="grid grid-cols-2 gap-y-4 gap-x-2">
+              <div className="grid grid-cols-1 gap-x-2 gap-y-4 sm:grid-cols-2">
                 {["Refrigerator", "Microwave", "Dishwasher", "Coffee maker"].map((a) => (
                   <Checkbox key={a} label={a} checked={form.amenities.includes(a)} onChange={(c) => handleAmenity(a, c)} />
                 ))}
@@ -2871,7 +3040,7 @@ export default function UploadPropertyPage() {
             <div>
               <Label>Upload 360° Tour Image</Label>
               <input ref={tourImageRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleTourImage} className="hidden" />
-              <div onClick={() => tourImageRef.current?.click()} className="border border-dashed border-[#CBD5E1] rounded-2xl flex flex-col items-center justify-center p-8 bg-white hover:bg-[#F8FAFC] transition-colors cursor-pointer">
+              <div onClick={() => tourImageRef.current?.click()} className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-5 transition-colors hover:bg-[#F8FAFC] sm:p-8">
                 {tourImagePreview ? (
                   <div className="relative w-full max-w-[320px] aspect-[16/9] rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#F8FAFC]">
                     <Image src={tourImagePreview} alt="Tour preview" fill unoptimized={isRemoteImageSrc(tourImagePreview)} className="object-contain" />
@@ -2926,8 +3095,8 @@ export default function UploadPropertyPage() {
           </div>
 
           {form.floorPlanEnabled && floors.map((floor, fi) => (
-            <div key={fi} className="bg-[#F8FAFC] border border-[#F3F4F6] rounded-2xl p-6 sm:p-8 relative mt-4">
-              <div className="flex items-center justify-between mb-6">
+            <div key={fi} className="relative mt-4 rounded-2xl border border-[#F3F4F6] bg-[#F8FAFC] p-4 sm:p-8">
+              <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h3 className="text-[15px] font-bold text-[#111827]">Floor {fi + 1}</h3>
                 {floors.length > 1 && (
                   <button type="button" onClick={() => removeFloor(fi)} className="text-red-500 hover:text-red-700 text-xs font-bold px-3 py-1 rounded-full border border-red-200 hover:bg-red-50 transition-colors">Remove</button>
@@ -3000,7 +3169,7 @@ export default function UploadPropertyPage() {
                           </button>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
                           <button type="button" className="bg-[#1A56DB] text-white text-xs font-bold px-4 py-2.5 rounded-full flex items-center gap-2 hover:bg-[#1546b3] shrink-0">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>
                             Choose File
@@ -3012,7 +3181,7 @@ export default function UploadPropertyPage() {
                     <InlineError message={liveValidationErrors.floors[fi]?.floorImage} />
                   </div>
                   <div className="flex flex-col h-full">
-                    <div className="flex justify-between items-center mb-2">
+                    <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                       <Label>Description</Label>
                       <CharacterCounter current={floor.floorDescription.length} max={MAX_FLOOR_DESC_CHARS} />
                     </div>
@@ -3037,7 +3206,7 @@ export default function UploadPropertyPage() {
         {/* File Attachments */}
         <SectionCard title="File Attachments">
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <Label>File Attachments (Optional)</Label>
               <span className="text-[11px] text-[#6B7280]">{totalAttachmentCount}/{MAX_PROPERTY_ATTACHMENTS}</span>
             </div>
@@ -3064,8 +3233,8 @@ export default function UploadPropertyPage() {
             {totalAttachmentCount > 0 && (
               <div className="mt-3 space-y-2">
                 {existingAttachments.map((file, index) => (
-                  <div key={`${file.file_url}-${index}`} className="flex items-center justify-between rounded-xl border border-[#E5E7EB] px-3 py-2 bg-[#F8FAFC]">
-                    <p className="text-[12px] text-[#111827] truncate pr-3">
+                  <div key={`${file.file_url}-${index}`} className="flex flex-col gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="pr-3 text-[12px] text-[#111827] break-all sm:truncate">
                       {file.file_name}
                       <span className="ml-1 text-[#6B7280]">(existing)</span>
                     </p>
@@ -3075,22 +3244,22 @@ export default function UploadPropertyPage() {
                         e.stopPropagation();
                         removeExistingAttachment(index);
                       }}
-                      className="text-[#9CA3AF] hover:text-red-500 text-[12px] font-semibold"
+                      className="self-end text-[12px] font-semibold text-[#9CA3AF] hover:text-red-500 sm:self-auto"
                     >
                       Remove
                     </button>
                   </div>
                 ))}
                 {attachmentFiles.map((file, index) => (
-                  <div key={`${file.name}-${index}`} className="flex items-center justify-between rounded-xl border border-[#E5E7EB] px-3 py-2 bg-[#F8FAFC]">
-                    <p className="text-[12px] text-[#111827] truncate pr-3">{file.name}</p>
+                  <div key={`${file.name}-${index}`} className="flex flex-col gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="pr-3 text-[12px] text-[#111827] break-all sm:truncate">{file.name}</p>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         removeAttachment(index);
                       }}
-                      className="text-[#9CA3AF] hover:text-red-500 text-[12px] font-semibold"
+                      className="self-end text-[12px] font-semibold text-[#9CA3AF] hover:text-red-500 sm:self-auto"
                     >
                       Remove
                     </button>
@@ -3111,7 +3280,7 @@ export default function UploadPropertyPage() {
             </div>
           </div>
           {form.agentType === "other" && (
-            <div className="mt-6 bg-[#F8FAFC] border border-[#F3F4F6] rounded-2xl p-6">
+            <div className="mt-6 rounded-2xl border border-[#F3F4F6] bg-[#F8FAFC] p-4 sm:p-6">
               <h3 className="text-[14px] font-bold text-[#111827] mb-4">Contact Details</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
@@ -3141,36 +3310,61 @@ export default function UploadPropertyPage() {
 
         {/* Bottom Actions */}
         <div className="mt-6 pb-8">
-          <div className="max-w-[460px] mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-3 sm:p-4">
+          <div className="mx-auto max-w-full rounded-2xl border border-[#E5E7EB] bg-white p-3 sm:max-w-[460px] sm:p-4">
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <button
             type="button"
             onClick={handleSubmit}
             disabled={isSubmitting || isPreparingPreview}
-            className="w-full sm:w-[195px] bg-[#1A56DB] hover:bg-[#1546b3] text-white text-[13px] font-bold py-3.5 rounded-full transition-shadow shadow disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className={`w-full bg-[#1A56DB] hover:bg-[#1546b3] text-white text-[13px] font-bold py-3.5 rounded-full transition-shadow shadow disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${isEditMode ? "" : "sm:w-[195px]"}`}
           >
             {isSubmitting ? <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />{submitStatusText || "Uploading..."}</> : isEditMode ? "Update Now" : "List Now"}
           </button>
-          <button
-            type="button"
-            disabled={isSubmitting || isPreparingPreview || isEditMode}
-            onClick={handleSavePreview}
-            className="w-full sm:w-[195px] bg-white border border-[#1A56DB] text-[#1A56DB] hover:bg-[#EFF6FF] text-[13px] font-bold py-3.5 rounded-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {isPreparingPreview ? (
-              <>
-                <div className="w-4 h-4 border-2 border-[#1A56DB]/30 border-t-[#1A56DB] rounded-full animate-spin" />
-                {previewStatusText || "Preparing Preview..."}
-              </>
-            ) : (
-              isEditMode ? "Preview Disabled" : "Save & Preview"
-            )}
-          </button>
+          {!isEditMode && (
+            <button
+              type="button"
+              disabled={isSubmitting || isPreparingPreview}
+              onClick={handleSavePreview}
+              className="w-full sm:w-[195px] bg-white border border-[#1A56DB] text-[#1A56DB] hover:bg-[#EFF6FF] text-[13px] font-bold py-3.5 rounded-full transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              aria-busy={isPreparingPreview}
+            >
+              {isPreparingPreview ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-[#1A56DB]/30 border-t-[#1A56DB] rounded-full animate-spin" />
+                  {previewStatusText || "Preparing Preview..."}
+                </>
+              ) : (
+                "Save Draft & Preview"
+              )}
+            </button>
+          )}
             </div>
 
             {isPreparingPreview && (
-              <p className="text-center text-[11px] text-[#6B7280] font-medium mt-2">
-                Saving draft to this browser and opening preview.
+              <div
+                className="mt-3 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-3 text-center"
+                aria-live="polite"
+              >
+                <p className="text-xs font-semibold text-[#1D4ED8]">
+                  {previewStatusText === "Opening Preview..."
+                    ? "Draft saved successfully. Preview page is opening now."
+                    : "Saving your current draft and preparing the preview page."}
+                </p>
+                <p className="mt-1 text-[11px] font-medium text-[#4B5563]">
+                  Please wait a moment. You do not need to click the button again.
+                </p>
+              </div>
+            )}
+
+            {isEditMode && !isPreparingPreview && (
+              <p className="mt-2 text-center text-[11px] font-medium text-[#6B7280]">
+                You are editing an existing property. Changes will update this listing directly.
+              </p>
+            )}
+
+            {!isPreparingPreview && !isEditMode && (
+              <p className="mt-2 text-center text-[11px] font-medium text-[#6B7280]">
+                Saves your current form to this browser, then opens the preview page.
               </p>
             )}
 

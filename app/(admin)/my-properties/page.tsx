@@ -298,7 +298,7 @@ export default function MyPropertiesPage() {
       </div>
 
       <div className="admin-card p-5">
-        <div className="flex flex-col md:flex-row gap-4 mb-6">
+        <div className="mb-6 flex flex-col gap-4 lg:flex-row">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -308,7 +308,7 @@ export default function MyPropertiesPage() {
               className="w-full pl-9 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
-          <div className="relative w-full md:w-48">
+          <div className="relative w-full lg:w-48">
             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <select
               value={propertyFilter}
@@ -336,7 +336,160 @@ export default function MyPropertiesPage() {
           </div>
         ) : (
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200" style={{ minHeight: filteredProperties.length > 0 && filteredProperties.length < 4 ? "350px" : "auto" }}>
-            <div className="w-full pb-4">
+            <div className="divide-y divide-slate-100 md:hidden">
+              {filteredProperties.map((property) => {
+                const statusColor = getStatusColor(property.published_status);
+
+                return (
+                  <div key={property.id} className="p-4 sm:p-5">
+                    <div className="flex items-start gap-3">
+                      <div className="relative w-24 h-20 rounded-xl overflow-hidden bg-slate-100 flex-shrink-0">
+                        {property.thumbnail_image_url ? (
+                          <Image
+                            src={property.thumbnail_image_url}
+                            alt={property.title}
+                            fill
+                            unoptimized={isRemoteImageSrc(property.thumbnail_image_url)}
+                            className="object-cover"
+                            sizes="96px"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Building2 className="w-5 h-5 text-slate-300" />
+                          </div>
+                        )}
+                        {property.is_featured && (
+                          <div className="absolute top-1.5 right-1.5 rounded-full bg-white/90 p-1 shadow-sm">
+                            <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/properties/${property.id}`}
+                            className="line-clamp-2 text-sm font-semibold text-slate-900 transition-colors hover:text-blue-600"
+                          >
+                            {property.title}
+                          </Link>
+                          <span className={`badge ${statusColor.bg} ${statusColor.text}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${statusColor.dot}`} />
+                            {capitalize(property.published_status)}
+                          </span>
+                        </div>
+
+                        <div className="mt-2 flex items-start gap-1.5 text-xs text-slate-500">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="break-words">{property.location}</span>
+                        </div>
+
+                        <p className="mt-2 text-base font-bold text-slate-900">
+                          {formatPrice(property.price, property.status_type)}
+                        </p>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span className="badge bg-slate-100 text-slate-600">
+                            {capitalize(property.property_type)}
+                          </span>
+                          <span>{property.bedrooms}BR / {property.bathrooms}BA</span>
+                          <span>{property.square_footage} sqft</span>
+                          <span>{formatDate(property.created_at)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Link
+                        href={`/properties/${property.id}`}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> View
+                      </Link>
+                      <Link
+                        href={`/post-property?edit=${property.id}`}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200"
+                      >
+                        <Edit className="h-3.5 w-3.5" /> Edit
+                      </Link>
+                      <a
+                        href={getPublicVisitUrl(property.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" /> Visit
+                      </a>
+                      {property.published_status !== "approved" && (
+                        <button
+                          onClick={() => {
+                            void handleApprove(property.id);
+                          }}
+                          disabled={actioningId === property.id}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                        </button>
+                      )}
+                      {property.published_status !== "rejected" && (
+                        <button
+                          onClick={() => {
+                            void handleReject(property.id, property.title);
+                          }}
+                          disabled={actioningId === property.id}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      )}
+                      {property.published_status !== "sold" ? (
+                        <button
+                          onClick={() => {
+                            void handleSoldOut(property.id);
+                          }}
+                          disabled={actioningId === property.id}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 transition-colors hover:bg-orange-100 disabled:opacity-50"
+                        >
+                          <Tag className="h-3.5 w-3.5" /> Sold Out
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            void handleUnsold(property.id);
+                          }}
+                          disabled={actioningId === property.id}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100 disabled:opacity-50"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Unsold
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          void handleToggleFeatured(property.id, !property.is_featured);
+                        }}
+                        disabled={actioningId === property.id}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-yellow-50 px-3 py-2 text-xs font-semibold text-yellow-700 transition-colors hover:bg-yellow-100 disabled:opacity-50"
+                      >
+                        <Star className="h-3.5 w-3.5" />
+                        {property.is_featured ? "Unfeature" : "Feature"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          void handleDeleteProperty(property.id, property.title);
+                        }}
+                        disabled={deletingId === property.id || actioningId === property.id}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingId === property.id ? "Deleting..." : "Delete"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block w-full pb-4">
               <table className="w-full admin-table">
                 <thead>
                   <tr>
